@@ -6,7 +6,10 @@ namespace WebSiteEndpoint.Models.ViewModel.Login
     {
         [Required(ErrorMessage = "کد تأیید را وارد کنید")]
         [Display(Name = "کد تأیید")]
-        [RegularExpression(@"^\d{5}$", ErrorMessage = "کد تأیید باید ۵ رقم عددی باشد")]
+        [StringLength(6, MinimumLength = 5,
+           ErrorMessage = "کد تأیید باید 5 رقم باشد")]
+        [RegularExpression(@"^\d{6}$",
+           ErrorMessage = "کد تأیید باید عددی باشد")]
         public string Code { get; set; } = string.Empty;
     }
 }
