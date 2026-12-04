@@ -1,0 +1,50 @@
+﻿@model WebSiteEndpoint.Models.ViewModel.Login.CompleteProfileViewModel
+@{
+    ViewData["Title"] = "تکمیل مشخصات";
+    Layout = null;
+}
+<link rel="stylesheet" href="~/theme/css/style.css" asp-append-version="true" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+<body class="login-body">
+    <div class="login-container">
+        <div class="login-box">
+            <div class="logo">
+                <i class="fas fa-user-circle"></i>
+            </div>
+            <h1>تکمیل مشخصات</h1>
+            <p>نام و نام خانوادگی خود را وارد کنید تا دوستانتان شما را بشناسند.</p>
+
+            <form id="setupForm"
+                  class="setup-profile-form"
+                  asp-controller="Account"
+                  asp-action="CompleteProfile"
+                  method="post">
+
+                <div asp-validation-summary="ModelOnly" class="text-danger" style="margin-bottom:15px;"></div>
+
+                <div class="input-group">
+                    <label asp-for="Name">نام</label>
+                    <input asp-for="Name" type="text" placeholder="مانند: محمد" autofocus />
+                    <span asp-validation-for="Name" class="text-danger"></span>
+                </div>
+
+                <div class="input-group">
+                    <label asp-for="LastName">نام خانوادگی</label>
+                    <input asp-for="LastName" type="text" placeholder="مانند: احمدی" />
+                    <span asp-validation-for="LastName" class="text-danger"></span>
+                </div>
+
+                <button type="submit" class="btn-primary">شروع کار با اپلیکیشن</button>
+
+                <a asp-controller="Home" asp-action="Index" class="btn-secondary"
+                   style="display:block;text-align:center;text-decoration:none;">
+                    بعداً انجام می‌دهم (Skip)
+                </a>
+            </form>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+    <partial name="_ValidationScriptsPartial" />
+</body>
