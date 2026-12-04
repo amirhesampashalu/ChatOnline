@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تکمیل پروفایل</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body class="login-body">
+    <div class="login-container">
+        <div class="login-box">
+            <div class="logo">
+                <i class="fas fa-user-circle"></i>
+            </div>
+            <h1>تکمیل مشخصات</h1>
+            <p>نام و نام خانوادگی خود را وارد کنید تا دوستانتان شما را بشناسند.</p>
+            
+            <form id="setupForm" class="setup-profile-form">
+                <div class="input-group">
+                    <label>نام</label>
+                    <input type="text" id="firstName" placeholder="مانند: محمد" required autofocus>
+                </div>
+                
+                <div class="input-group">
+                    <label>نام خانوادگی</label>
+                    <input type="text" id="lastName" placeholder="مانند: احمدی" required>
+                </div>
+                
+                <button type="submit" class="btn-primary">شروع کار با اپلیکیشن</button>
+                <button type="button" id="skipBtn" class="btn-secondary">بعداً انجام می‌دهم (Skip)</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // دکمه تایید فرم
+        document.getElementById('setupForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const fName = document.getElementById('firstName').value;
+            const lName = document.getElementById('lastName').value;
+            
+            if (fName && lName) {
+                localStorage.setItem('userName', fName + ' ' + lName);
+                window.location.href = 'index.html';
+            }
+        });
+
+        // دکمه Skip
+        document.getElementById('skipBtn').addEventListener('click', function() {
+            localStorage.setItem('userName', 'کاربر مهمان');
+            window.location.href = 'index.html';
+        });
+    </script>
+</body>
+</html>

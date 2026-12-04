@@ -1,0 +1,106 @@
+﻿
+@{
+    ViewData["Title"] = "VerifyOtp";
+    Layout = null;
+}
+<link href="~/theme/css/style.css" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+<body class="login-body">
+    <div class="login-container">
+        <div class="login-box">
+            <div class="logo">
+                <i class="fas fa-shield-alt"></i>
+            </div>
+            <h1>کد تایید</h1>
+            <p>کد ۵ رقمی ارسال شده به شماره خود را در زیر وارد نمایید.</p>
+
+            <div class="otp-inputs" id="otpInputs">
+                <!-- Each input wrapped in a div with an SVG for the border drawing effect -->
+                <div class="otp-wrapper">
+                    <input type="text" class="otp-box" maxlength="1" pattern="\d*" inputmode="numeric">
+                    <svg><rect x="0" y="0" width="100%" height="100%" rx="12" ry="12"></rect></svg>
+                </div>
+                <div class="otp-wrapper">
+                    <input type="text" class="otp-box" maxlength="1" pattern="\d*" inputmode="numeric">
+                    <svg><rect x="0" y="0" width="100%" height="100%" rx="12" ry="12"></rect></svg>
+                </div>
+                <div class="otp-wrapper">
+                    <input type="text" class="otp-box" maxlength="1" pattern="\d*" inputmode="numeric">
+                    <svg><rect x="0" y="0" width="100%" height="100%" rx="12" ry="12"></rect></svg>
+                </div>
+                <div class="otp-wrapper">
+                    <input type="text" class="otp-box" maxlength="1" pattern="\d*" inputmode="numeric">
+                    <svg><rect x="0" y="0" width="100%" height="100%" rx="12" ry="12"></rect></svg>
+                </div>
+                <div class="otp-wrapper">
+                    <input type="text" class="otp-box" maxlength="1" pattern="\d*" inputmode="numeric">
+                    <svg><rect x="0" y="0" width="100%" height="100%" rx="12" ry="12"></rect></svg>
+                </div>
+            </div>
+
+            <button id="verifyBtn" class="btn-primary" disabled>تایید و ادامه</button>
+
+            <div class="login-footer">
+                <a href="login.html"><i class="fas fa-arrow-right" style="font-size: 12px; margin-left: 5px;"></i> ویرایش شماره موبایل</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const wrappers = document.querySelectorAll('.otp-wrapper');
+        const inputs = document.querySelectorAll('.otp-box');
+        const verifyBtn = document.getElementById('verifyBtn');
+
+        inputs.forEach((input, index) => {
+            input.addEventListener('input', (e) => {
+                const value = e.target.value;
+                const wrapper = wrappers[index];
+
+                if (value) {
+                    // شروع انیمیشن ترسیم مرز سبز
+                    wrapper.classList.add('animate');
+                    input.classList.add('filled');
+
+                    // انتقال به باکس بعدی با کمی تاخیر برای دیدن انیمیشن
+                    setTimeout(() => {
+                        if (index < inputs.length - 1) {
+                            inputs[index + 1].focus();
+                        }
+                    }, 400); // زمان هماهنگ با سرعت انیمیشن
+                } else {
+                    wrapper.classList.remove('animate');
+                    input.classList.remove('filled');
+                }
+                checkComplete();
+            });
+
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Backspace' && !input.value && index > 0) {
+                    const prevWrapper = wrappers[index - 1];
+                    const prevInput = inputs[index - 1];
+
+                    prevInput.focus();
+                    prevInput.value = '';
+                    prevInput.classList.remove('filled');
+                    prevWrapper.classList.remove('animate');
+                }
+            });
+        });
+
+        function checkComplete() {
+            const isComplete = Array.from(inputs).every(input => input.value);
+            if (isComplete) {
+                verifyBtn.disabled = false;
+                // انتقال خودکار نهایی بعد از کمی صبر برای تکمیل آخرین انیمیشن
+                setTimeout(() => {
+                    window.location.href = 'setup-profile.html';
+                }, 800);
+            } else {
+                verifyBtn.disabled = true;
+            }
+        }
+
+        window.onload = () => inputs[0].focus();
+    </script>
+</body>

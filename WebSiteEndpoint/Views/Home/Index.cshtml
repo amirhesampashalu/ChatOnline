@@ -1,0 +1,175 @@
+﻿@{
+    ViewData["Title"] = "چت آنلاین";
+    ViewData["FullScreen"] = true;
+}
+<link href="~/theme/css/style.css" rel="stylesheet" />
+
+<div class="app-container" id="appContainer">
+    <!-- Sidebar Drawer (Telegram Style) -->
+    <div class="side-drawer" id="sideDrawer">
+        <div class="drawer-header">
+            <div class="drawer-avatar">م</div>
+            <div class="drawer-name-row">
+                <div>
+                    <div style="font-weight: bold;">محمد احمدی</div>
+                    <div style="font-size: 12px; opacity: 0.8;">Set Emoji Status</div>
+                </div>
+                <i class="fas fa-chevron-down"></i>
+            </div>
+        </div>
+        <div class="drawer-menu-list">
+            <div class="drawer-item" id="myProfileBtn">
+                <i class="far fa-user-circle"></i>
+                <span>My Profile</span>
+            </div>
+            <div class="drawer-item">
+                <i class="fas fa-users"></i>
+                <span>New Group</span>
+            </div>
+            <div class="drawer-item">
+                <i class="fas fa-bullhorn"></i>
+                <span>New Channel</span>
+            </div>
+            <div class="drawer-item">
+                <i class="far fa-address-book"></i>
+                <span>Contacts</span>
+            </div>
+            <div class="drawer-item">
+                <i class="fas fa-phone-alt"></i>
+                <span>Calls</span>
+            </div>
+            <div class="drawer-item">
+                <i class="far fa-bookmark"></i>
+                <span>Saved Messages</span>
+            </div>
+            <div class="drawer-item" id="settingsBtn">
+                <i class="fas fa-cog"></i>
+                <span>Settings</span>
+            </div>
+            <div class="drawer-item">
+                <i class="far fa-moon"></i>
+                <span style="flex: 1;">Night Mode</span>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="darkModeToggle">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <button class="menu-btn" id="openDrawer">
+                <i class="fas fa-bars"></i>
+            </button>
+            <div class="search-bar">
+                <i class="fas fa-search"></i>
+                <input type="text" placeholder="Search">
+            </div>
+        </div>
+
+        <div class="chat-list" id="chatList">
+            <!-- Chat items will be added here -->
+        </div>
+
+        <div class="fab" id="contactsBtn">
+            <i class="fas fa-plus"></i>
+        </div>
+    </aside>
+
+    <!-- Main Chat Area -->
+    <main class="chat-area" id="chatArea">
+        <!-- Chat Header -->
+        <header class="chat-header">
+            <div style="display: flex; align-items: center;">
+                <button class="back-btn" id="backToSidebar">
+                    <i class="fas fa-arrow-right"></i>
+                </button>
+                <div class="chat-header-info" id="chatHeaderInfo">
+                    <div class="avatar" id="currentChatAvatar" style="background-color: #f39c12;">ع</div>
+                    <div class="chat-header-text">
+                        <h3 id="currentChatName">علی محمدی</h3>
+                        <span id="currentChatStatus">online</span>
+                    </div>
+                </div>
+            </div>
+            <div class="chat-header-actions">
+                <button class="icon-btn"><i class="fas fa-search"></i></button>
+                <button class="icon-btn" id="toggleRightPanel"><i class="fas fa-columns"></i></button>
+                <button class="icon-btn"><i class="fas fa-ellipsis-v"></i></button>
+            </div>
+        </header>
+
+        <!-- Messages -->
+        <div class="messages-container" id="messagesContainer">
+            <!-- Messages will be loaded here -->
+        </div>
+
+        <!-- Input Area -->
+        <footer class="input-area">
+            <button class="icon-btn"><i class="far fa-smile"></i></button>
+            <div class="input-container">
+                <input type="text" id="messageInput" placeholder="Write a message...">
+                <button class="icon-btn"><i class="fas fa-paperclip"></i></button>
+            </div>
+            <button class="send-btn" id="sendMessageBtn">
+                <i class="fas fa-microphone"></i>
+            </button>
+        </footer>
+    </main>
+
+    <!-- Right Info Panel -->
+    <aside class="right-panel" id="rightPanel">
+        <header class="chat-header" style="justify-content: flex-start; gap: 20px;">
+            <button class="icon-btn" id="closeRightPanel"><i class="fas fa-times"></i></button>
+            <h3>User Info</h3>
+        </header>
+        <div class="panel-content">
+            <div class="profile-section">
+                <div class="profile-avatar-large" id="rightPanelAvatar">ع</div>
+                <h2 id="rightPanelName">علی محمدی</h2>
+                <p id="rightPanelStatus" style="color: var(--text-muted);">online</p>
+            </div>
+            @* <div class="profile-info-item"> *@
+            @*     <label>Username</label> *@
+            @*     <span id="rightPanelUsername">@ali_mohammadi</span> *@
+            @* </div> *@
+            <div class="profile-info-item">
+                <label>Bio</label>
+                <span>Developer | Traveller | Coffee Lover</span>
+            </div>
+            <div class="settings-group">
+                <div class="settings-item">
+                    <i class="far fa-image"></i>
+                    <span>17 photos</span>
+                </div>
+                <div class="settings-item">
+                    <i class="fas fa-poll"></i>
+                    <span>6 polls</span>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Message Context Menu -->
+    <div class="msg-menu" id="msgMenu">
+        <div class="reactions-bar">
+            <span class="reaction">👍</span>
+            <span class="reaction">❤️</span>
+            <span class="reaction">😂</span>
+            <span class="reaction">😮</span>
+            <span class="reaction">😢</span>
+            <span class="reaction">🔥</span>
+        </div>
+        <div class="msg-menu-item"><i class="fas fa-reply"></i> Reply</div>
+        <div class="msg-menu-item"><i class="fas fa-edit"></i> Edit</div>
+        <div class="msg-menu-item"><i class="fas fa-copy"></i> Copy</div>
+        <div class="msg-menu-item"><i class="fas fa-thumbtack"></i> Pin</div>
+        <div class="msg-menu-item delete"><i class="fas fa-trash"></i> Delete for me</div>
+        <div class="msg-menu-item delete"><i class="fas fa-trash-alt"></i> Delete for everyone</div>
+    </div>
+</div>
+@section Scripts {
+   <script src="~/theme/js/script.js"></script>
+}
