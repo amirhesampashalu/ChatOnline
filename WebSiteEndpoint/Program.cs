@@ -66,6 +66,7 @@ builder.Services.AddRateLimiter(options =>
             }));
 });
 
+builder.Services.AddSignalR();
 var app = builder.Build();
 
 if (!app.Environment.IsDevelopment())

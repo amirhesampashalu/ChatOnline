@@ -1,11 +1,12 @@
-﻿using Domain.Entities;
+﻿using Application.Interfaces.Context;
+using Domain.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace Persisnace.Context
 {
-    public class IdentityDataBaseContext : IdentityDbContext<User, IdentityRole<long>, long>
+    public class IdentityDataBaseContext : IdentityDbContext<User, IdentityRole<long>, long>,IIdentityDataBaseContext
     {
         public IdentityDataBaseContext(DbContextOptions<IdentityDataBaseContext> options) : base(options)
         {

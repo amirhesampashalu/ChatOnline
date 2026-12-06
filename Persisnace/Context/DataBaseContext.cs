@@ -1,29 +1,21 @@
-﻿using Domain.Entities;
+﻿using Application.Interfaces.Context;
+using Domain.Entities.Chat;
 using Microsoft.EntityFrameworkCore;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Persisnace.Context
 {
-    public class DataBaseContext:DbContext
+    public class DataBaseContext : DbContext, IDataBaseContext
     {
         public DataBaseContext(DbContextOptions<DataBaseContext> options) : base(options)
         {
-
         }
+        public DbSet<ConversationParticipant>   conversationParticipants { get; set; }
+        public DbSet<Message> Messages { get; set; }
+        public DbSet<Conversation> Conversations { get; set; }
 
-        protected override void OnModelCreating(ModelBuilder Builder)
+        protected override void OnModelCreating(ModelBuilder builder)
         {
-            base.OnModelCreating(Builder);
-
-            Builder.Entity<User>(e =>
-            {
-                e.Property(x => x.FirstName).HasMaxLength(50);
-                e.Property(x => x.LastName).HasMaxLength(50);
-            });
+            base.OnModelCreating(builder);
         }
     }
 }
