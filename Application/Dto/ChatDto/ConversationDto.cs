@@ -13,7 +13,7 @@ namespace Application.Dto.ChatDto
         public Guid Id { get; set; }
         public ConversationType Type { get; set; }
         public string Title { get; set; } = string.Empty;
-        public ParticipantRole participantRole  { get; set; }
+        public ParticipantRole participantRole { get; set; }
         public int MemberCount { get; set; }
         public DateTime CreatedAt { get; set; }
     }

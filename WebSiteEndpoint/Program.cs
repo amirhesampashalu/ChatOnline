@@ -1,10 +1,13 @@
-﻿using Application.Interfaces;
+﻿using Application;
+using Application.Interfaces;
 using Application.Interfaces.Application.Services.Sms;
+using Application.Interfaces.Context;
 using Infrastructure.IdentityConfigs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Persisnace.Context;
 using System.Threading.RateLimiting;
+using WebSiteEndpoint.Hubs;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -40,6 +43,8 @@ builder.Services.ConfigureApplicationCookie(o =>
 
 builder.Services.Configure<SmsOptions>(builder.Configuration.GetSection("Sms"));
 builder.Services.AddMemoryCache();
+
+builder.Services.AddScoped<IDataBaseContext>(sp => sp.GetRequiredService<DataBaseContext>());
 builder.Services.AddScoped<ISmsService, SmsService>();
 
 builder.Services.AddDistributedMemoryCache();
@@ -67,6 +72,8 @@ builder.Services.AddRateLimiter(options =>
 });
 
 builder.Services.AddSignalR();
+
+builder.Services.ApplicationConfiguration();
 var app = builder.Build();
 
 if (!app.Environment.IsDevelopment())
@@ -89,5 +96,6 @@ app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}")
     .WithStaticAssets();
+app.MapHub<SiteChatHub>("/hubs/chat");
 
 app.Run();

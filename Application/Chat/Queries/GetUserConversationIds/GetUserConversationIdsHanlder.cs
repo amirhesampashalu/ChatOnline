@@ -1,12 +1,23 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using Application.Chat.Queries.GetUserConversationIds;
+using Application.Interfaces.Context;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
 
-namespace Application.Chat.Queries.GetUserConversationIds
+public class GetUserConversationIdsHandler : IRequestHandler<GetUserConversationIdsQuery, List<Guid>>
 {
-    internal class GetUserConversationIdsHanlder
+    private readonly IDataBaseContext _context;
+
+    public GetUserConversationIdsHandler(IDataBaseContext context)
     {
+        _context = context;
+    }
+
+    public async Task<List<Guid>> Handle(GetUserConversationIdsQuery request, CancellationToken cancellationToken)
+    {
+        return await _context.conversationParticipants
+            .AsNoTracking()
+            .Where(p => p.UserId == request.UserId)
+            .Select(p => p.ConversationId)
+            .ToListAsync(cancellationToken);
     }
 }
