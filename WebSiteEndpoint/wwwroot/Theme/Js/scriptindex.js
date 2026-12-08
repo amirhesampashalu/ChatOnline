@@ -4,44 +4,55 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const app = $('#app'), msgsEl = $('#msgs'), txt = $('#txt'), ctx = $('#ctx');
 const mm = $('#mainMenu'), sm = $('#sMenu');
 const EMO = ['❤️', '👍', '👎', '🔥', '🥰', '👏'];
-let uid = 100, cur = 0, selecting = false, sel = new Set(), replyTo = null, editing = null, ctxId = null, pending = [];
+let uid = 100, cur = 0, selecting = false, sel = new Set(), replyTo = null, editing = null, ctxId = null, pending = [], searchMode = false;
 const nowT = () => { const d = new Date(); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0') };
 const M = (who, text, time, x) => Object.assign({ id: ++uid, who, text, time, reacts: [] }, x);
 const D = t => ({ day: t });
-/* داده‌ی پیام‌ها؛ فهرست کاربران در HTML (index.html) نوشته شده است */
-const chats = [
-    { n: 'دکتر سینوزیت', c: '#7b8fa1', a: 'د', msgs: [D('پنجشنبه، ۲۸ آبان ۱۴۰۵'), M('out', 'مرسی ممنون', '13:05'), M('in', 'باشه', '14:23'), D('چهارشنبه، ۱۱ آذر ۱۴۰۵'), M('in', 'سلام بله استفاده کنین', '15:19'), M('out', 'خیلی ممنون', '20:35'), M('in', 'خواهش میکنم', '20:37')] },
-    { n: 'Samin', c: '#3dc6b0', a: 'SA', msgs: [M('in', 'سلام خوبی؟', '10:02'), M('out', 'خوابیدی؟', '23:10')] },
-    { t: 'channel', n: 'کانال رسمی کانون زبان ایران', c: '#4caf73', a: 'ک', b: 202, msgs: [M('in', 'شرکت در نظرسنجی ترم پاییز ۱۴۰۵', '11:43')] },
-    { n: 'پیام‌های ذخیره‌شده', c: '#f6a43c', a: '★', saved: true, msgs: [M('out', 'vmess://eyJhZQ…', '20:07')] },
-    { n: 'Amir reza Najafi', c: '#f5a54b', a: 'AN', msgs: [M('out', '@Saminkvn', '18:20')] },
-    { n: 'Mehrdad Ghalandarzadeh', c: '#4aa8f0', a: 'MG', msgs: [M('out', 'تصویر', '09:15')] },
-    { n: 'Baba', c: '#f0615c', a: 'BA', msgs: [M('out', 'تصویر', '21:00')] }
-];
-const msgs = () => chats[cur].msgs;
+/* گفتگوها از سرور (SignalR/HTTP) بارگذاری می‌شوند */
+let chats = [];
+const PALETTE = ['#7b8fa1', '#3dc6b0', '#4caf73', '#f6a43c', '#4aa8f0', '#f0615c', '#a07be0'];
+const TYPE_NAME = ['user', 'group', 'channel']; // Direct=0, Group=1, Channel=2
+const currentUserId = Number(window.ChatCurrentUserId || 0);
+const colorFor = s => { let h = 0; const str = String(s); for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0; return PALETTE[h % PALETTE.length] };
+const timeOf = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0') };
+/* نگاشت ConversationDto سرور → شیء چت رابط کاربری */
+function mapConversation(d) {
+    const t = TYPE_NAME[d.type] || 'user';
+    const name = d.title || (t === 'user' ? 'گفتگوی خصوصی' : (t === 'channel' ? 'کانال بدون نام' : 'گروه بدون نام'));
+    return { sid: d.id, t, role: d.participantRole, count: d.memberCount, n: name, c: colorFor(d.id), a: [...name][0].toUpperCase(), b: 0, muted: false, msgs: [], loaded: false };
+}
+/* نگاشت MessageDto سرور → شیء پیام رابط کاربری */
+function mapMessage(d) {
+    return { id: ++uid, sid: d.id, who: d.senderId === currentUserId ? 'out' : 'in', text: d.content, time: timeOf(d.createdAt), reacts: [] };
+}
+const msgs = () => chats[cur] ? chats[cur].msgs : [];
 const find = id => msgs().find(m => m.id === id);
 const real = a => a.filter(m => m.id);
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 1800) }
 
 /* ---------- rendering ---------- */
-/* فهرست کاربران در HTML نوشته شده؛ این تابع فقط آن را با داده‌ها همگام می‌کند */
-function renderList(f = $('#q').value) {
-    document.querySelectorAll('#items .item').forEach(el => {
-        const i = +el.dataset.i, c = chats[i];
-        if (!c) { el.hidden = true; return }
-        el.hidden = !!f && !(c.n.includes(f) || (c.link && c.link.includes(f)) || (c.desc && c.desc.includes(f)));
-        el.classList.toggle('active', i === cur);
+/* لیست گفتگوها را از آرایه chats می‌سازد */
+function renderList() {
+    if (searchMode) return; // در حال نمایش نتایج جستجوی کاربر هستیم
+    const f = ($('#q').value || '').trim();
+    const box = $('#items');
+    box.innerHTML = '';
+    chats.forEach((c, i) => {
+        const el = makeItem(c, i);
         const l = real(c.msgs).pop() || { text: '', time: '' };
         el.querySelector('.time').textContent = l.time || '';
         el.querySelector('.sub').textContent = (l.who === 'out' ? 'شما: ' : '') + (l.text || '');
-        const row = el.querySelectorAll('.row')[1];
-        let b = el.querySelector('.badge');
-        if (c.b) { if (!b) { b = document.createElement('span'); row.appendChild(b) } b.className = 'badge' + (c.muted ? ' muted' : ''); b.textContent = c.b }
-        else if (b) b.remove();
+        el.classList.toggle('active', i === cur);
+        if (c.b) {
+            const b = document.createElement('span');
+            b.className = 'badge' + (c.muted ? ' muted' : '');
+            b.textContent = c.b;
+            el.querySelectorAll('.row')[1].appendChild(b);
+        }
+        if (f) el.hidden = ![c.n, c.link, c.desc].filter(Boolean).join(' ').includes(f);
+        box.appendChild(el);
     });
 }
-/* پس از افزودن/حذف چت، اندیس آیتم‌های HTML را با آرایه هم‌تراز می‌کند */
-function reindexItems() { document.querySelectorAll('#items .item').forEach((el, i) => el.dataset.i = i) }
 function makeItem(c, i) {
     const el = document.createElement('div');
     el.className = 'item'; el.dataset.i = i; el.tabIndex = 0;
@@ -49,6 +60,7 @@ function makeItem(c, i) {
     return el;
 }
 function renderMsgs(bottom) {
+    if (!chats[cur]) { msgsEl.innerHTML = ''; return }
     const prev = msgsEl.scrollTop;
     msgsEl.innerHTML = msgs().map(m => {
         if (m.day) return `<div class="day">${m.day}</div>`;
@@ -67,15 +79,117 @@ function renderMsgs(bottom) {
     $('#selCount').textContent = sel.size + ' پیام انتخاب شد';
 }
 function openChat(i) {
+    if (i < 0 || !chats[i]) return;
     cur = i; chats[i].b = 0; selecting = false; sel.clear(); clearBar(); closeCtx();
     const c = chats[i]; $('#cName').textContent = c.n; $('#cAv').textContent = c.a; $('#cAv').style.background = c.c;
-    renderList(); renderMsgs(true); app.classList.add('in-chat'); headerState();
+    renderList(); app.classList.add('in-chat'); headerState();
+    if (c.sid && !c.loaded) loadMessages(c); else renderMsgs(true);
 }
-renderList(); renderMsgs(true);
+/* بارگذاری پیام‌های یک گفتگوی واقعی از سرور */
+async function loadMessages(c) {
+    msgsEl.innerHTML = '<div class="day">در حال بارگذاری…</div>';
+    try {
+        const list = await Chat.getMessages(c.sid, null, 30);
+        c.msgs = (list || []).map(mapMessage); c.loaded = true;
+        if (chats[cur] === c) renderMsgs(true);
+    } catch (e) { msgsEl.innerHTML = ''; toast('خطا در بارگذاری پیام‌ها'); }
+}
 
-$('#items').addEventListener('click', e => { const it = e.target.closest('.item'); if (it) openChat(+it.dataset.i) });
+/* ---------- بارگذاری فهرست گفتگوها از سرور (openSid = گفتگویی که باید باز شود) ---------- */
+async function loadConversations(openSid) {
+    try {
+        const list = await Chat.getConversations();
+        chats = (list || []).map(mapConversation);
+        renderList();
+        const i = openSid ? chats.findIndex(c => c.sid === openSid) : -1;
+        if (i >= 0) openChat(i);
+        else if (chats.length) openChat(0);
+        else { msgsEl.innerHTML = ''; $('#cName').textContent = ''; }
+    } catch (e) { toast('خطا در دریافت گفتگوها'); }
+}
+
+/* ---------- جستجوی کاربر (برای شروع چت دوطرفه) ---------- */
+let searchTimer = null;
+
+/* نمایش نتایج جستجو در همان ناحیهٔ فهرست */
+function renderSearchResults(list) {
+    searchMode = true;
+    const box = $('#items');
+    box.innerHTML = '';
+    if (!list.length) { box.innerHTML = '<div class="day">کاربری با این شماره/نام کاربری پیدا نشد</div>'; return }
+    list.forEach(u => {
+        const name = u.name || ('کاربر ' + u.id);
+        const el = document.createElement('div');
+        el.className = 'item'; el.tabIndex = 0; el.dataset.uid = u.id;
+        el.innerHTML = `<div class="av" style="background:${colorFor(u.id)}">${esc([...name][0].toUpperCase())}</div><div class="meta"><div class="row"><span class="name">${esc(name)}</span></div><div class="row"><span class="sub">برای شروع گفتگو کلیک کنید</span></div></div>`;
+        box.appendChild(el);
+    });
+}
+
+/* خروج از حالت جستجو و بازگشت به فهرست گفتگوها */
+function exitSearch() { if (searchMode) { searchMode = false; renderList() } }
+
+/* اجرای جستجو در سرور (سرور حداقل ۵ کاراکتر می‌پذیرد) */
+async function runSearch(term) {
+    try {
+        const list = await Chat.searchUsers(term);
+        if (($('#q').value || '').trim() !== term) return; // نتیجهٔ دیررس را نادیده بگیر
+        renderSearchResults(list || []);
+    } catch (e) { toast(e.message || 'جستجو ناموفق بود'); }
+}
+
+/* ساخت (یا باز کردن) گفتگوی خصوصی با کاربر انتخاب‌شده */
+async function startChatWith(userId) {
+    try {
+        const id = await Chat.startDirectChat(userId);
+        await Chat.joinConversation(id).catch(() => { });
+        $('#q').value = ''; searchMode = false;
+        await loadConversations(id);
+    } catch (e) { toast(e.message || 'ایجاد گفتگو ناموفق بود'); }
+}
+
+/* ---------- اتصال رویدادهای SignalR به رابط کاربری ---------- */
+if (window.Chat) {
+    // پیام تازه از سرور (هم پیام دیگران و هم بازتاب پیام خودمان)
+    Chat.onReceiveMessage(msg => {
+        const c = chats.find(x => x.sid === msg.conversationId);
+        if (!c) return;
+        c.msgs.push(mapMessage(msg));
+        c.loaded = true;
+        if (chats[cur] === c) renderMsgs(true); else c.b = (c.b || 0) + 1;
+        renderList();
+    });
+    // گفتگوی خصوصی تازه ساخته شد → به گروهش بپیوند و فهرست را دوباره از سرور بگیر
+    Chat.onConversationCreated(id => { Chat.joinConversation(id).catch(() => { }); loadConversations(); });
+    // گزارش وضعیت اتصال در کنسول (برای عیب‌یابی)
+    Chat.onStatusChange(s => console.log('[Chat] وضعیت اتصال:', s.state));
+
+    loadConversations();
+} else {
+    renderList();
+    toast('ارتباط با سرور چت برقرار نشد');
+}
+
+$('#items').addEventListener('click', e => {
+    const it = e.target.closest('.item'); if (!it) return;
+    if (it.dataset.uid) startChatWith(+it.dataset.uid);   // نتیجهٔ جستجوی کاربر → ساخت گفتگوی خصوصی
+    else openChat(+it.dataset.i);                          // آیتم گفتگوی موجود
+});
 $('#chatBack').onclick = () => app.classList.remove('in-chat');
-$('#q').oninput = e => renderList(e.target.value);
+/* جستجو: با ۵ کاراکتر یا بیشتر، جستجوی کاربر در سرور انجام می‌شود؛ در غیر این صورت فهرست گفتگوها فیلتر می‌شود */
+$('#q').oninput = () => {
+    const term = $('#q').value.trim();
+    clearTimeout(searchTimer);
+    if (term.length < 5) { if (searchMode) exitSearch(); else renderList(); return }
+    searchTimer = setTimeout(() => runSearch(term), 300);
+};
+/* فوکوس روی جستجوی کاربر (دکمهٔ «پیام جدید» و آیتم «مخاطبین») */
+function focusSearch() {
+    app.classList.remove('in-chat');
+    const q = $('#q'); q.focus(); q.select();
+    toast('شماره موبایل یا نام کاربری کاربر را کامل وارد کنید');
+}
+$('#list .fab').onclick = focusSearch;
 
 /* ---------- context menu ---------- */
 function openCtx(id, x, y) {
@@ -187,9 +301,19 @@ document.querySelectorAll('.modal-back').forEach(b => b.addEventListener('click'
 function syncSend() { $('#sendIc').setAttribute('href', txt.value.trim() || editing ? '#i-send' : '#i-mic') }
 function send() {
     const v = txt.value.trim(); if (!v) return;
-    if (editing) { const m = find(editing); if (m && m.text !== v) { m.text = v; m.edited = true } }
-    else msgs().push(M('out', v, nowT(), { reply: replyTo }));
-    const wasEdit = !!editing; clearBar(); renderMsgs(!wasEdit); renderList();
+    const c = chats[cur]; if (!c) return;
+    if (editing) {
+        const m = find(editing); if (m && m.text !== v) { m.text = v; m.edited = true }
+        clearBar(); renderMsgs(false); renderList();
+    } else if (c.sid) {
+        // گفتگوی واقعی → ارسال از طریق SignalR؛ پاسخ سرور به‌صورت ReceiveMessage برمی‌گردد
+        clearBar();
+        Chat.sendMessage(c.sid, v).catch(err => toast(err.message || 'ارسال نشد'));
+    } else {
+        // گفتگوی محلی (دمو)
+        msgs().push(M('out', v, nowT(), { reply: replyTo }));
+        clearBar(); renderMsgs(true); renderList();
+    }
 }
 $('#send').onclick = send;
 txt.addEventListener('input', syncSend);
@@ -207,6 +331,7 @@ mm.addEventListener('click', e => {
     if (a === 'newchannel') openNew('channel');
     if (a === 'settings') { app.classList.add('show-settings'); mm.classList.remove('open') }
     if (a === 'saved') { openChat(chats.findIndex(c => c.saved)); mm.classList.remove('open') }
+    if (a === 'contacts') { e.stopPropagation(); mm.classList.remove('open'); focusSearch() }
     if (a === 'night') { e.stopPropagation(); const d = document.documentElement; const on = d.dataset.theme !== 'dark'; d.dataset.theme = on ? 'dark' : 'light'; $('#swNight').classList.toggle('on', on) }
     if (a === 'anim') { e.stopPropagation(); const on = !$('#swAnim').classList.contains('on'); $('#swAnim').classList.toggle('on', on); document.body.classList.toggle('noanim', !on) }
 });
@@ -309,8 +434,7 @@ function finishNew(link) {
         msgs: [M('in', ch ? 'کانال ساخته شد' : 'گروه ساخته شد', nowT())]
     };
     // TODO: ساخت واقعی گروه/کانال در سرور (API)
-    chats.unshift(nc);
-    $('#items').prepend(makeItem(nc, 0)); reindexItems();
+    chats.unshift(nc); renderList();
     closeNew(); openChat(0); toast(ch ? 'کانال ساخته شد' : 'گروه ساخته شد');
 }
 /* ---------- copy phone / username ---------- */
@@ -412,9 +536,7 @@ function chatMenuItems(c) {
 }
 function toggleMute() { const c = chats[cur]; c.muted = !c.muted; headerState(); renderList(); toast(c.muted ? 'بی‌صدا شد' : 'اعلان‌ها فعال شد') }
 function removeCurrent() {
-    const item = document.querySelectorAll('#items .item')[cur];
-    if (item) item.remove();
-    chats.splice(cur, 1); cur = 0; reindexItems(); selecting = false; sel.clear(); closeCtx();
+    chats.splice(cur, 1); cur = 0; selecting = false; sel.clear(); closeCtx();
     if (chats.length) { openChat(0) } else { msgsEl.innerHTML = ''; $('#cName').textContent = ''; renderList() }
     app.classList.remove('in-chat');
 }
