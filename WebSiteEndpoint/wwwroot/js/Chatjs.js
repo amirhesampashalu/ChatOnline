@@ -1,6 +1,5 @@
 /* ============================================================
    Chatjs.js — لایه اتصال SignalR + HTTP برای ویو چت (Chat/Index)
-   این فایل فقط «داده» را می‌گیرد/می‌فرستد؛ رندر در scriptindex.js انجام می‌شود.
    ============================================================ */
 (function () {
     "use strict";
@@ -10,17 +9,17 @@
         return;
     }
 
-    // مسیر هاب — باید با app.MapHub در Program.cs یکی باشد
+    // باید با app.MapHub در Program.cs یکی باشد
     const HUB_URL = "/hubs/chat";
 
     const connection = new signalR.HubConnectionBuilder()
         .withUrl(HUB_URL)
-        .withAutomaticReconnect([0, 2000, 5000, 10000, 20000]) // تلاش مجدد پله‌ای
+        .withAutomaticReconnect([0, 2000, 5000, 10000, 20000])
         .configureLogging(signalR.LogLevel.Information)
         .build();
 
-    // ---------- شنونده‌ها (listeners) ----------
-    const listeners = { message: [], conversationCreated: [], status: [] };
+    // ---------- شنونده‌ها ----------
+    const listeners = { message: [], conversationCreated: [], status: [], userStatus: [] };
     const emit = (type, payload) => listeners[type].forEach(fn => {
         try { fn(payload); } catch (e) { console.error("[Chat] listener error:", e); }
     });
@@ -28,13 +27,15 @@
     // رویدادهای سرور
     connection.on("ReceiveMessage", msg => emit("message", msg));
     connection.on("ConversationCreated", id => emit("conversationCreated", id));
+    connection.on("UserStatusChanged", (userId, online, lastSeen) =>
+        emit("userStatus", { userId, online, lastSeen }));
 
     // وضعیت اتصال
     connection.onreconnecting(err => emit("status", { state: "reconnecting", error: err }));
     connection.onreconnected(() => emit("status", { state: "connected" }));
     connection.onclose(err => { emit("status", { state: "disconnected", error: err }); scheduleReconnect(); });
 
-    // ---------- شروع اتصال (با تلاش مجدد در صورت شکست اولیه) ----------
+    // ---------- شروع اتصال ----------
     let reconnectTimer = null;
     function scheduleReconnect() {
         if (reconnectTimer) return;
@@ -74,6 +75,13 @@
         return res.json();
     }
 
+    async function searchUsers(term) {
+        const q = new URLSearchParams({ term });
+        const res = await fetch("/Chat/SearchUsers?" + q.toString(), { credentials: "same-origin" });
+        if (!res.ok) throw new Error("جستجوی کاربر ناموفق بود (" + res.status + ")");
+        return res.json();
+    }
+
     // ---------- نوشتن (SignalR) ----------
     function requireConn() {
         if (connection.state !== signalR.HubConnectionState.Connected)
@@ -95,14 +103,6 @@
         return connection.invoke("JoinConversation", conversationId);
     }
 
-    /* جستجوی کاربر بر اساس شماره موبایل یا نام کاربری (تطابق کامل) */
-    async function searchUsers(term) {
-        const q = new URLSearchParams({ term });
-        const res = await fetch("/Chat/SearchUsers?" + q.toString(), { credentials: "same-origin" });
-        if (!res.ok) throw new Error("جستجوی کاربر ناموفق بود (" + res.status + ")");
-        return res.json();
-    }
-
     // ---------- API عمومی ----------
     window.Chat = {
         connection,
@@ -118,9 +118,9 @@
         onReceiveMessage(fn) { listeners.message.push(fn); },
         onConversationCreated(fn) { listeners.conversationCreated.push(fn); },
         onStatusChange(fn) { listeners.status.push(fn); },
+        onUserStatusChanged(fn) { listeners.userStatus.push(fn); },
         get state() { return connection.state; }
     };
 
-    // شروع خودکار
     start();
 })();

@@ -1,4 +1,4 @@
-﻿using Application;
+﻿﻿using Application;
 using Application.Interfaces;
 using Application.Interfaces.Application.Services.Sms;
 using Application.Interfaces.Context;
@@ -46,6 +46,7 @@ builder.Services.AddMemoryCache();
 
 builder.Services.AddScoped<IDataBaseContext>(sp => sp.GetRequiredService<DataBaseContext>());
 builder.Services.AddScoped<ISmsService, SmsService>();
+builder.Services.AddSingleton<Application.Chat.UserPresenceTracker>();
 
 builder.Services.AddDistributedMemoryCache();
 builder.Services.AddSession(o =>

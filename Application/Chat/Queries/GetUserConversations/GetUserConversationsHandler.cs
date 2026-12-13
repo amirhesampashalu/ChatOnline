@@ -1,39 +1,58 @@
 ﻿using Application.Dto.ChatDto;
 using Application.Interfaces.Context;
+using Domain.Entities;
+using Domain.Entities.Chat;
 using MediatR;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Application.Chat.Queries.GetUserConversations
 {
     public class GetUserConversationsHandler : IRequestHandler<GetUserConversationsQuery, List<ConversationDto>>
     {
-
         private readonly IDataBaseContext _context;
-        public GetUserConversationsHandler(IDataBaseContext context)
+        private readonly UserManager<User> _userManager;
+
+        public GetUserConversationsHandler(IDataBaseContext context,UserManager<User> userManager)
         {
             _context = context;
+            _userManager = userManager;
         }
+
         public async Task<List<ConversationDto>> Handle(GetUserConversationsQuery request, CancellationToken cancellationToken)
         {
-            return await _context.Conversations.AsNoTracking().Where(c => c.Participants.Any(p => p.UserId == request.UserId))
-                 .Select(c => new ConversationDto
-                 {
-                     Id = c.Id,
-                     Title = c.Title ?? string.Empty,
-                     Type = c.Type,
-                     participantRole = c.Participants.Where(p => p.UserId == request.UserId)
-                     .Select(p => p.Role)
-                     .FirstOrDefault(),
-                     MemberCount=c.Participants.Count(),
-                     CreatedAt=c.CreatedAt,
+            // چت‌ها از دیتابیس اصلی
+            var conversations = await _context.Conversations
+                .AsNoTracking()
+                .Where(c => c.Participants.Any(p => p.UserId == request.UserId))
+                .OrderByDescending(c => c.CreatedAt)
+                .Select(c => new ConversationDto
+                {
+                    Id = c.Id,
+                    Title = c.Title ?? string.Empty,
+                    Type = c.Type,
+                    participantRole = c.Participants.Where(p => p.UserId == request.UserId).Select(p => p.Role).FirstOrDefault(),
+                    MemberCount = c.Participants.Count(),
+                    CreatedAt = c.CreatedAt,
+                    OtherUserId = c.Participants.Where(p => p.UserId != request.UserId).Select(p => p.UserId).FirstOrDefault()
+                })
+                .ToListAsync(cancellationToken);
 
-                 }).OrderByDescending(c => c.CreatedAt)
-                 .ToListAsync(cancellationToken);
+            // اسم‌ها از Identity
+            var ids = conversations.Select(c => c.OtherUserId).ToList();
+
+            var names = await _userManager.Users
+                .Where(u => ids.Contains(u.Id))
+                .ToDictionaryAsync(u => u.Id, u => u.FirstName + " " + u.LastName, cancellationToken);
+
+            // برای چت خصوصی، اسم طرف مقابل
+            foreach (var c in conversations)
+            {
+                if (c.Type == ConversationType.Direct && names.TryGetValue(c.OtherUserId, out var name))
+                    c.Title = name;
+            }
+
+            return conversations;
         }
     }
 }

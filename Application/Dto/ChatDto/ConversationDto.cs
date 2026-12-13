@@ -15,6 +15,7 @@ namespace Application.Dto.ChatDto
         public string Title { get; set; } = string.Empty;
         public ParticipantRole participantRole { get; set; }
         public int MemberCount { get; set; }
+        public long OtherUserId { get; set; }
         public DateTime CreatedAt { get; set; }
     }
 }

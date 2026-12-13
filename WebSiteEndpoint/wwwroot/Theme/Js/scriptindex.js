@@ -1,4 +1,4 @@
-﻿window.addEventListener("error", e => { try { toast("خطا: " + e.message) } catch (_) { alert("خطا: " + e.message) } });
+﻿﻿window.addEventListener("error", e => { try { toast("خطا: " + e.message) } catch (_) { alert("خطا: " + e.message) } });
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const app = $('#app'), msgsEl = $('#msgs'), txt = $('#txt'), ctx = $('#ctx');
@@ -611,3 +611,51 @@ $('#secBody').onclick = e => {
 renderSec();
 $('#sBack').onclick = () => app.classList.remove('show-settings');
 $('#logout').onclick = () => { if (confirm('از حساب خارج می‌شوید؟')) location.href = '/Account/Logout' };
+/* ================= وضعیت آنلاین و آخرین بازدید ================= */
+document.head.insertAdjacentHTML('beforeend', `<style>
+.item .av{position:relative}
+.item.online .av::after{content:"";position:absolute;bottom:2px;inset-inline-end:2px;width:12px;height:12px;border-radius:50%;background:#22c55e;border:2px solid #fff}
+#cStatus{display:block;font-size:12px}
+</style>`);
+
+// نمایش «آنلاین» یا «آخرین بازدید» زیر اسم بالای چت
+function showStatus() {
+    let s = $('#cStatus');
+    if (!s) {
+        $('#cName').insertAdjacentHTML('afterend', '<small id="cStatus"></small>');
+        s = $('#cStatus');
+    }
+    const c = chats[cur];
+    if (!c || c.t !== 'user') { s.textContent = ''; return; }
+    s.textContent = c.online ? 'آنلاین'
+        : c.lastSeen ? 'آخرین بازدید ' + new Date(c.lastSeen).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' })
+            : 'آفلاین';
+    s.style.color = c.online ? '#22c55e' : 'gray';
+}
+
+// اضافه کردن فیلدهای وضعیت به هر چت
+const baseMapConversation = mapConversation;
+mapConversation = d => Object.assign(baseMapConversation(d),
+    { peerId: d.otherUserId, online: d.isOnline, lastSeen: d.lastSeen });
+
+// نقطه‌ی سبز در لیست چت‌ها
+const baseMakeItem = makeItem;
+makeItem = (c, i) => {
+    const el = baseMakeItem(c, i);
+    el.classList.toggle('online', c.t === 'user' && !!c.online);
+    return el;
+};
+
+// به‌روزرسانی وضعیت وقتی چت باز می‌شود
+const baseOpenChat = openChat;
+openChat = i => { baseOpenChat(i); showStatus(); };
+
+// تغییر لحظه‌ای وضعیت از سرور
+if (window.Chat) {
+    Chat.onUserStatusChanged(({ userId, online, lastSeen }) => {
+        chats.filter(c => c.t === 'user' && c.peerId === userId)
+            .forEach(c => { c.online = online; c.lastSeen = lastSeen; });
+        renderList();
+        showStatus();
+    });
+}

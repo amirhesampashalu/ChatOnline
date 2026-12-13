@@ -1,12 +1,16 @@
-﻿using Application.Chat.Commands.GetOrCreateDirectConversation;
+﻿using Application.Chat;
+using Application.Chat.Commands.GetOrCreateDirectConversation;
 using Application.Chat.Commands.SendMessage;
 using Application.Chat.Queries.GetUserConversationIds;
 using Application.Chat.Queries.GetUserConversations;
+using Domain.Entities;
 using Domain.Entities.Chat;
 using FluentValidation;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
 using NuGet.Packaging.Signing;
 using System.Security.Claims;
 
@@ -16,9 +20,13 @@ namespace WebSiteEndpoint.Hubs
     public class SiteChatHub:Hub
     {
         private readonly IMediator _mediator;
-        public SiteChatHub(IMediator mediator)
+        private readonly UserPresenceTracker _presenceTracker;
+        private readonly UserManager<User>_userManager;
+        public SiteChatHub(IMediator mediator,UserPresenceTracker presenceTracker,UserManager<User>userManager)
         {
             _mediator = mediator;
+            _presenceTracker = presenceTracker;
+            _userManager = userManager;
             
         }
         // همیشه از Claim بخون، نه از کلاینت
@@ -33,9 +41,11 @@ namespace WebSiteEndpoint.Hubs
             foreach(var  id in conversationId)
             
                 await Groups.AddToGroupAsync(Context.ConnectionId, id.ToString());
-                
+            _presenceTracker.Connect(UserId);
+            await Clients.Groups(conversationId.Select(x => x.ToString()).ToList())
+                .SendAsync("UserStatusChanged", UserId, true, null);
 
-                await base.OnConnectedAsync();
+            await base.OnConnectedAsync();
             
           
            
@@ -97,9 +107,27 @@ namespace WebSiteEndpoint.Hubs
 
 
 
-        public override Task OnDisconnectedAsync(Exception? exception)
+        public override async Task OnDisconnectedAsync(Exception? exception)
         {
-            return base.OnDisconnectedAsync(exception);
+            var userId = UserId;
+
+            if (_presenceTracker.Disconnect(userId))
+            {
+                DateTimeOffset? now = DateTimeOffset.UtcNow;
+
+                // ذخیره‌ی آخرین بازدید
+                await _userManager.Users
+                    .Where(u => u.Id == userId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(u => u.LastSeen, now));
+
+                // خبر دادن به طرف‌های گفتگو
+                var ids = await _mediator.Send(new GetUserConversationIdsQuery { UserId = userId });
+                await Clients.Groups(ids.Select(x => x.ToString()).ToList())
+                    .SendAsync("UserStatusChanged", userId, false, now);
+            }
+
+            await base.OnDisconnectedAsync(exception);
         }
     }
+    
 }

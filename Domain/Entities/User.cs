@@ -13,6 +13,7 @@ namespace Domain.Entities
         public string LastName { get; set; } = "";
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public DateTime? LastLoginAt { get; set; }
+        public DateTimeOffset? LastSeen { get; set; }
         public bool IsActive { get; set; } = true;
 
     }
