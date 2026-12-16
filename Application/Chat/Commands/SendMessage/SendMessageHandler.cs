@@ -36,37 +36,13 @@ public class SendMessageHandler : IRequestHandler<SendMessageCommand, MessageDto
         if (!ConversationPermissions.CanSend(participant.Conversation.Type, participant.Role))
             throw new UnauthorizedAccessException("فقط مالک و ادمین‌ها می‌توانند پیام بفرستند.");
 
-        MessageDto? replyPreview = null;
-
-        if (request.ReplyToMessageId is Guid replyId)
-        {
-            var original = await _context.Messages
-                .AsNoTracking()
-                .Where(m => m.Id == replyId && m.ConversationId == request.ConversationId)
-                .Select(m => new { m.Id, m.Content, m.SenderId })
-                .FirstOrDefaultAsync(cancellationToken);
-
-            if (original == null)
-                throw new InvalidOperationException("پیام مورد ریپلای پیدا نشد.");
-
-            var originalUser = await _userManager.FindByIdAsync(original.SenderId.ToString());
-
-            replyPreview = new MessageDto
-            {
-                Id = original.Id,
-                Content = original.Content,
-                SenderId = original.SenderId,
-                SenderName = originalUser is null ? string.Empty : $"{originalUser.FirstName} {originalUser.LastName}"
-            };
-        }
         var message = new Message
         {
             Id = Guid.NewGuid(),
             ConversationId = request.ConversationId,
             SenderId = request.SenderId,
             Content = content,
-            CreatedAt = DateTime.UtcNow,
-             ReplyToMessageId = request.ReplyToMessageId
+            CreatedAt = DateTime.UtcNow
         };
 
         _context.Messages.Add(message);
@@ -82,9 +58,7 @@ public class SendMessageHandler : IRequestHandler<SendMessageCommand, MessageDto
             SenderId = message.SenderId,
             SenderName = senderName,
             Content = message.Content,
-            CreatedAt = message.CreatedAt,
-            ReplyToMessageId = message.ReplyToMessageId,  // جدید
-            ReplyTo = replyPreview
+            CreatedAt = message.CreatedAt
         };
     }
 }

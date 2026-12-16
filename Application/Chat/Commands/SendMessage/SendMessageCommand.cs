@@ -13,7 +13,5 @@ namespace Application.Chat.Commands.SendMessage
         public long SenderId { get; set; }          // از Hub پر می‌شود، نه از کلاینت
         public Guid ConversationId { get; set; }
         public string Content { get; set; } = string.Empty;
-        public Guid? ReplyToMessageId { get; set; }
-
     }
 }

@@ -1,4 +1,4 @@
-﻿﻿using Application.Dto.ChatDto;
+﻿using Application.Dto.ChatDto;
 using Application.Interfaces.Context;
 using Domain.Entities;
 using MediatR;
@@ -42,27 +42,7 @@ namespace Application.Chat.Queries.GetMessages
                 .Take(pageSize)
                 .ToListAsync(cancellationToken);
 
-            // پیام‌های مرجعِ ریپلای (برای نمایش نقل‌قول در تاریخچه)
-            var replyIds = messages
-                .Where(m => m.ReplyToMessageId.HasValue)
-                .Select(m => m.ReplyToMessageId!.Value)
-                .Distinct()
-                .ToList();
-
-            var originals = replyIds.Count == 0
-                ? new List<MessageDto>()
-                : await _context.Messages
-                    .AsNoTracking()
-                    .Where(m => replyIds.Contains(m.Id))
-                    .Select(m => new MessageDto { Id = m.Id, Content = m.Content, SenderId = m.SenderId })
-                    .ToListAsync(cancellationToken);
-
-            var replyMap = originals.ToDictionary(o => o.Id);
-
-            var senderIds = messages.Select(m => m.SenderId)
-                .Concat(originals.Select(o => o.SenderId))
-                .Distinct()
-                .ToList();
+            var senderIds = messages.Select(m => m.SenderId).Distinct().ToList();
 
             var names = await _userManager.Users
                 .AsNoTracking()
@@ -73,31 +53,14 @@ namespace Application.Chat.Queries.GetMessages
                     cancellationToken);
 
             var result = messages
-                .Select(m =>
+                .Select(m => new MessageDto
                 {
-                    MessageDto? reply = null;
-                    if (m.ReplyToMessageId is Guid rid && replyMap.TryGetValue(rid, out var original))
-                    {
-                        reply = new MessageDto
-                        {
-                            Id = original.Id,
-                            Content = original.Content,
-                            SenderId = original.SenderId,
-                            SenderName = names.TryGetValue(original.SenderId, out var rn) ? (rn ?? string.Empty) : string.Empty
-                        };
-                    }
-
-                    return new MessageDto
-                    {
-                        Id = m.Id,
-                        ConversationId = m.ConversationId,
-                        SenderId = m.SenderId,
-                        SenderName = names.TryGetValue(m.SenderId, out var name) ? (name ?? string.Empty) : string.Empty,
-                        Content = m.Content,
-                        CreatedAt = m.CreatedAt,
-                        ReplyToMessageId = m.ReplyToMessageId,
-                        ReplyTo = reply
-                    };
+                    Id = m.Id,
+                    ConversationId = m.ConversationId,
+                    SenderId = m.SenderId,
+                    SenderName = names.TryGetValue(m.SenderId, out var name) ? name : string.Empty,
+                    Content = m.Content,
+                    CreatedAt = m.CreatedAt
                 })
                 .Reverse()
                 .ToList();

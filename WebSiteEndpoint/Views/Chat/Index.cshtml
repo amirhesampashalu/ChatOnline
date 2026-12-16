@@ -1,4 +1,4 @@
-﻿﻿﻿﻿@using Domain.Entities
+﻿﻿@using Domain.Entities
 @inject Microsoft.AspNetCore.Identity.UserManager<User> UserManager
 @{
     ViewData["Title"] = "چت آنلاین";
@@ -256,67 +256,5 @@
     <script>window.ChatCurrentUserId = @myId;</script>
     <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
     <script src="~/js/chatjs.js" asp-append-version="true"></script>
-
-    @* ================= منطق ریپلای (Reply) =================
-       کدهای پاسخ‌دادن به پیام اینجا کنار HTML همان نوار (‎#ctxbar) قرار دارد.
-       ارسال همچنان از طریق SignalR انجام می‌شود؛ کافی است شناسهٔ پیامِ مرجع
-       (replyToMessageId) را به هاب بفرستیم. *@
-    <script>
-        window.ChatReply = (function () {
-            "use strict";
-            let serverId = null;   // شناسهٔ سروری پیامِ مرجع (برای ارسال به هاب)
-            let localId = null;    // شناسهٔ محلی پیامِ مرجع (برای نمایش فوری در دمو)
-            let bar, tEl, sEl;
-
-            const escapeHtml = s => String(s == null ? '' : s)
-                .replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-            function refs() {
-                if (!bar) {
-                    bar = document.getElementById('ctxbar');
-                    tEl = document.getElementById('cbT');
-                    sEl = document.getElementById('cbS');
-                }
-            }
-            function open(title, text) {
-                refs();
-                tEl.textContent = title;
-                sEl.textContent = text;
-                bar.classList.add('on');
-            }
-
-            return {
-                get id() { return serverId; },        // برای ارسال به سرور (replyToMessageId)
-                get localId() { return localId; },    // برای رندر محلی
-
-                // کلیک روی «پاسخ» در منوی پیام
-                start(serverMessageId, localMessageId, senderName, text) {
-                    serverId = serverMessageId || null;
-                    localId = localMessageId || null;
-                    open('پاسخ به ' + senderName, text);
-                },
-                // نمایش نوار برای ویرایش پیام
-                edit(text) { serverId = null; localId = null; open('ویرایش پیام', text); },
-                // بستن نوار و پاک‌کردن وضعیت
-                clear() { serverId = null; localId = null; refs(); bar.classList.remove('on'); },
-
-                // ReplyTo دریافتی از سرور → شکل قابل‌استفاده در UI
-                mapReply(d) {
-                    return d && d.replyTo
-                        ? { name: d.replyTo.senderName || '', text: d.replyTo.content || '' }
-                        : null;
-                },
-                // HTML نقل‌قول پیام (برای renderMsgs)
-                quote(m, peerName, source) {
-                    if (m.replyTo)
-                        return '<div class="quote"><b>' + escapeHtml(m.replyTo.name) + '</b>' + escapeHtml(m.replyTo.text) + '</div>';
-                    if (source)
-                        return '<div class="quote" data-go="' + source.id + '"><b>' + (source.who === 'out' ? 'شما' : escapeHtml(peerName)) + '</b>' + escapeHtml(source.text) + '</div>';
-                    return '';
-                }
-            };
-        })();
-    </script>
-
     <script src="~/theme/js/scriptindex.js" asp-append-version="true"></script>
 }

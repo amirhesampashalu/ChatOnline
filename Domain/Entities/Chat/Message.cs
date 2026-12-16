@@ -13,9 +13,6 @@ namespace Domain.Entities.Chat
         public long SenderId { get; set; }
         public string Content { get; set; }
         public DateTime CreatedAt { get; set; }
-        public Guid? ReplyToMessageId { get; set; }
-        public Message? ReplyToMessage { get; set; }
-
 
     }
 }

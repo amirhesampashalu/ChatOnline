@@ -19,7 +19,7 @@
         .build();
 
     // ---------- شنونده‌ها ----------
-    const listeners = { message: [], conversationCreated: [], status: [], userStatus: [], pinChanged: [] };
+    const listeners = { message: [], conversationCreated: [], status: [], userStatus: [] };
     const emit = (type, payload) => listeners[type].forEach(fn => {
         try { fn(payload); } catch (e) { console.error("[Chat] listener error:", e); }
     });
@@ -29,8 +29,6 @@
     connection.on("ConversationCreated", id => emit("conversationCreated", id));
     connection.on("UserStatusChanged", (userId, online, lastSeen) =>
         emit("userStatus", { userId, online, lastSeen }));
-    // تغییر سنجاق (برای همه یا فقط برای خود کاربر)
-    connection.on("PinChanged", result => emit("pinChanged", result));
 
     // وضعیت اتصال
     connection.onreconnecting(err => emit("status", { state: "reconnecting", error: err }));
@@ -90,15 +88,9 @@
             throw new Error("اتصال به سرور برقرار نیست.");
     }
 
-    async function sendMessage(conversationId, content, replyToMessageId) {
+    async function sendMessage(conversationId, content) {
         requireConn();
-        return connection.invoke("SendMessage", conversationId, content, replyToMessageId || null);
-    }
-
-    // pin = true سنجاق، false برداشتن؛ forEveryone = true برای همه، false فقط برای خود کاربر
-    async function pinMessage(conversationId, messageId, pin, forEveryone) {
-        requireConn();
-        return connection.invoke("PinMessage", conversationId, messageId, !!pin, !!forEveryone);
+        return connection.invoke("SendMessage", conversationId, content);
     }
 
     async function startDirectChat(otherUserId) {
@@ -120,7 +112,6 @@
         getConversations,
         getMessages,
         sendMessage,
-        pinMessage,
         startDirectChat,
         joinConversation,
         searchUsers,
@@ -128,7 +119,6 @@
         onConversationCreated(fn) { listeners.conversationCreated.push(fn); },
         onStatusChange(fn) { listeners.status.push(fn); },
         onUserStatusChanged(fn) { listeners.userStatus.push(fn); },
-        onPinChanged(fn) { listeners.pinChanged.push(fn); },
         get state() { return connection.state; }
     };
 
