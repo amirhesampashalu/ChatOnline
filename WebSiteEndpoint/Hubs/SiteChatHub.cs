@@ -1,5 +1,6 @@
 ﻿using Application.Chat;
 using Application.Chat.Commands.GetOrCreateDirectConversation;
+using Application.Chat.Commands.PinMessages;
 using Application.Chat.Commands.SendMessage;
 using Application.Chat.Queries.GetUserConversationIds;
 using Application.Chat.Queries.GetUserConversations;
@@ -50,19 +51,38 @@ namespace WebSiteEndpoint.Hubs
           
            
         }
-        public async Task SendMessage(Guid conversationId, string content)
+        public async Task SendMessage(Guid conversationId, string content, Guid? replyToMessageId = null)
         {
             var message = await _mediator.Send(new SendMessageCommand
             {
                 Content = content,  
                 ConversationId = conversationId,
                 SenderId=UserId,
+                ReplyToMessageId= replyToMessageId
             });
 
+     
             await Clients.Group(conversationId.ToString())
                 .SendAsync("ReceiveMessage", message);
         }
 
+
+      public async Task pinMessage(Guid conversationId,Guid MessageId,bool pin,bool forEveryone)
+        {
+            var result =await _mediator.Send(new PinMessageCommand
+            {
+                ConversationId= conversationId,
+                ForEveryone= forEveryone,
+                MessageId= MessageId,
+                Pin= pin,
+                UserId=UserId,
+            });
+            if (!result.Changed) return;
+
+            if (result.Shared)
+                await Clients.Groups(conversationId.ToString()).SendAsync("PinChanged", result);
+            await Clients.User(UserId.ToString()).SendAsync("PinChanged", result);
+        }
         public async Task<Guid>StartDirectChat(long otherUserId)
         {
             var conversationId = await _mediator.Send(new GetOrCreateDirectConversionCommand

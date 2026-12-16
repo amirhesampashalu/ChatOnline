@@ -19,11 +19,26 @@ const timeOf = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.getHou
 function mapConversation(d) {
     const t = TYPE_NAME[d.type] || 'user';
     const name = d.title || (t === 'user' ? 'گفتگوی خصوصی' : (t === 'channel' ? 'کانال بدون نام' : 'گروه بدون نام'));
-    return { sid: d.id, t, role: d.participantRole, count: d.memberCount, n: name, c: colorFor(d.id), a: [...name][0].toUpperCase(), b: 0, muted: false, msgs: [], loaded: false };
+    const pins = (d.pinnedMessages || []).map(p => ({ sid: p.id, text: p.content, shared: p.isShared })); // [pin]
+    return {
+        sid: d.id, t, role: d.participantRole, count: d.memberCount, n: name, c: colorFor(d.id), a: [...name][0].toUpperCase(), b: 0, muted: false, msgs: [], loaded: false,
+        pins, pinIdx: Math.max(0, pins.length - 1),                                    // [pin]
+        peerId: d.otherUserId, online: d.isOnline, lastSeen: d.lastSeen                // وضعیت آنلاین
+    };
 }
 /* نگاشت MessageDto سرور → شیء پیام رابط کاربری */
 function mapMessage(d) {
-    return { id: ++uid, sid: d.id, who: d.senderId === currentUserId ? 'out' : 'in', text: d.content, time: timeOf(d.createdAt), reacts: [] };
+    return {
+        id: ++uid, sid: d.id, who: d.senderId === currentUserId ? 'out' : 'in',
+        senderName: d.senderName,                                                      // [reply]
+        text: d.content, time: timeOf(d.createdAt), reacts: [],
+        replyTo: d.replyTo ? {                                                         // [reply]
+            sid: d.replyTo.id,
+            text: d.replyTo.content,
+            senderId: d.replyTo.senderId,
+            senderName: d.replyTo.senderName
+        } : null
+    };
 }
 const msgs = () => chats[cur] ? chats[cur].msgs : [];
 const find = id => msgs().find(m => m.id === id);
@@ -57,24 +72,42 @@ function makeItem(c, i) {
     const el = document.createElement('div');
     el.className = 'item'; el.dataset.i = i; el.tabIndex = 0;
     el.innerHTML = `<div class="av" style="background:${c.c}">${esc(c.a)}</div><div class="meta"><div class="row"><span class="name">${esc(c.n)}</span><span class="time"></span></div><div class="row"><span class="sub"></span></div></div>`;
+    el.classList.toggle('online', c.t === 'user' && !!c.online);                       // نقطه‌ی سبز آنلاین
     return el;
+}
+/* نوار سنجاق بالای چت [pin] */
+function renderPinBar() {
+    const c = chats[cur];
+    const pins = (c && c.pins) || [];
+    const p = pins[c ? c.pinIdx : 0];
+    $('#pinbar').classList.toggle('on', !!p);
+    if (p) $('#pinTxt').textContent = (pins.length > 1 ? `(${c.pinIdx + 1}/${pins.length}) ` : '') + p.text;
 }
 function renderMsgs(bottom) {
     if (!chats[cur]) { msgsEl.innerHTML = ''; return }
     const prev = msgsEl.scrollTop;
+    const pins = chats[cur].pins || [];
     msgsEl.innerHTML = msgs().map(m => {
         if (m.day) return `<div class="day">${m.day}</div>`;
         const r = m.reply && find(m.reply);
+        /* نقل‌قول: ریپلای واقعی سرور یا ریپلای محلی (دمو) [reply] */
+        let quote = '';
+        if (m.replyTo) {
+            const who = m.replyTo.senderId === currentUserId ? 'شما' : (m.replyTo.senderName || chats[cur].n);
+            quote = `<div class="quote" data-go-sid="${esc(m.replyTo.sid)}"><b>${esc(who)}</b>${esc(m.replyTo.text)}</div>`;
+        } else if (r) {
+            quote = `<div class="quote" data-go="${r.id}"><b>${r.who === 'out' ? 'شما' : esc(chats[cur].n)}</b>${esc(r.text)}</div>`;
+        }
+        const isPinned = !!m.sid && pins.some(p => p.sid === m.sid); // [pin]
         return `<div class="m ${m.who}${sel.has(m.id) ? ' selected' : ''}" data-id="${m.id}">` +
             (m.fwd ? `<div class="fwd">فوروارد از <b>${esc(m.fwd)}</b></div>` : '') +
-            (r ? `<div class="quote" data-go="${r.id}"><b>${r.who === 'out' ? 'شما' : esc(chats[cur].n)}</b>${esc(r.text)}</div>` : '') +
+            quote +
             `<span class="txt">${esc(m.text)}</span>` +
             (m.reacts.length ? `<div class="reacts">${m.reacts.map(e => `<span class="react" data-e="${e}">${e} 1</span>`).join('')}</div>` : '') +
-            `<small>${m.pinned ? '📌 ' : ''}${m.edited ? 'ویرایش‌شده ' : ''}${m.time}</small></div>`
+            `<small>${isPinned ? '📌 ' : ''}${m.edited ? 'ویرایش‌شده ' : ''}${m.time}</small></div>`
     }).join('');
     msgsEl.scrollTop = bottom ? 1e7 : prev;
-    const p = msgs().filter(m => m.pinned).pop();
-    $('#pinbar').classList.toggle('on', !!p); if (p) { $('#pinbar').dataset.go = p.id; $('#pinTxt').textContent = p.text }
+    renderPinBar(); // [pin]
     $('#chat').classList.toggle('selecting', selecting);
     $('#selCount').textContent = sel.size + ' پیام انتخاب شد';
 }
@@ -84,6 +117,7 @@ function openChat(i) {
     const c = chats[i]; $('#cName').textContent = c.n; $('#cAv').textContent = c.a; $('#cAv').style.background = c.c;
     renderList(); app.classList.add('in-chat'); headerState();
     if (c.sid && !c.loaded) loadMessages(c); else renderMsgs(true);
+    showStatus(); // وضعیت آنلاین/آخرین بازدید
 }
 /* بارگذاری پیام‌های یک گفتگوی واقعی از سرور */
 async function loadMessages(c) {
@@ -164,6 +198,30 @@ if (window.Chat) {
     // گزارش وضعیت اتصال در کنسول (برای عیب‌یابی)
     Chat.onStatusChange(s => console.log('[Chat] وضعیت اتصال:', s.state));
 
+    // [pin] تغییر سنجاق (برای همه یا فقط برای خودم)
+    if (Chat.onPinChanged) {
+        Chat.onPinChanged(r => {
+            const c = chats.find(x => x.sid === r.conversationId);
+            if (!c) return;
+            c.pins = (c.pins || []).filter(p => p.sid !== r.messageId);
+            if (r.pinned && r.message) {
+                c.pins.push({ sid: r.messageId, text: r.message.content, shared: r.shared });
+                c.pinIdx = c.pins.length - 1;
+            } else {
+                c.pinIdx = Math.max(0, Math.min(c.pinIdx || 0, c.pins.length - 1));
+            }
+            if (chats[cur] === c) renderMsgs();
+        });
+    }
+
+    // تغییر لحظه‌ای وضعیت آنلاین از سرور
+    Chat.onUserStatusChanged(({ userId, online, lastSeen }) => {
+        chats.filter(c => c.t === 'user' && c.peerId === userId)
+            .forEach(c => { c.online = online; c.lastSeen = lastSeen; });
+        renderList();
+        showStatus();
+    });
+
     loadConversations();
 } else {
     renderList();
@@ -195,7 +253,8 @@ $('#list .fab').onclick = focusSearch;
 function openCtx(id, x, y) {
     const m = find(id); if (!m) return; ctxId = id;
     mm.classList.remove('open'); sm.classList.remove('open');
-    const it = [['reply', 'i-reply', 'پاسخ'], m.who === 'out' && ['edit', 'i-pen', 'ویرایش'], ['copy', 'i-copy', 'کپی متن'], ['pin', 'i-pin', m.pinned ? 'برداشتن سنجاق' : 'سنجاق کردن'], ['fwd', 'i-fwd', 'باز ارسال'], ['select', 'i-check', 'انتخاب'], ['del', 'i-trash', 'حذف', 'danger']].filter(Boolean);
+    const isPinned = !!m.sid && (chats[cur].pins || []).some(p => p.sid === m.sid); // [pin]
+    const it = [['reply', 'i-reply', 'پاسخ'], m.who === 'out' && ['edit', 'i-pen', 'ویرایش'], ['copy', 'i-copy', 'کپی متن'], ['pin', 'i-pin', isPinned ? 'برداشتن سنجاق' : 'سنجاق کردن'], ['fwd', 'i-fwd', 'باز ارسال'], ['select', 'i-check', 'انتخاب'], ['del', 'i-trash', 'حذف', 'danger']].filter(Boolean);
     ctx.innerHTML = `<div class="rbar">${EMO.map(e => `<button data-e="${e}" class="${m.reacts.includes(e) ? 'mine' : ''}">${e}</button>`).join('')}</div>` +
         `<div class="cmenu">${it.map(([a, ic, t, c]) => `<button data-a="${a}" class="${c || ''}"><svg><use href="#${ic}"/></svg>${t}</button>`).join('')}</div>`;
     ctx.classList.add('open');
@@ -212,10 +271,22 @@ ctx.addEventListener('click', e => {
     const b = e.target.closest('[data-a]'); if (!b) return;
     closeCtx();
     ({
-        reply() { replyTo = id; editing = null; showBar('پاسخ به ' + (m.who === 'out' ? 'شما' : chats[cur].n), m.text); txt.focus() },
+        reply() { replyTo = id; editing = null; showBar('پاسخ به ' + (m.who === 'out' ? 'شما' : (m.senderName || chats[cur].n)), m.text); txt.focus() }, // [reply]
         edit() { editing = id; replyTo = null; showBar('ویرایش پیام', m.text); txt.value = m.text; syncSend(); txt.focus() },
         copy() { copyText(m.text) },
-        pin() { const was = m.pinned; msgs().forEach(x => x.pinned = false); m.pinned = !was; renderMsgs(); toast(was ? 'سنجاق برداشته شد' : 'پیام سنجاق شد') },
+        pin() { // [pin]
+            const c = chats[cur];
+            if (!m.sid) return toast('این پیام هنوز ارسال نشده است');
+            const fail = err => toast(err.message || 'سنجاق نشد');
+            if ((c.pins || []).some(p => p.sid === m.sid)) {
+                Chat.pinMessage(c.sid, m.sid, false, false).catch(fail);
+                return;
+            }
+            openOpt('سنجاق کردن پیام', [
+                { t: 'فقط برای من', fn() { Chat.pinMessage(c.sid, m.sid, true, false).catch(fail) } },
+                { t: c.t === 'user' ? 'برای من و ' + c.n : 'برای همه', fn() { Chat.pinMessage(c.sid, m.sid, true, true).catch(fail) } }
+            ]);
+        },
         fwd() { openFwd([id]) },
         select() { selecting = true; sel = new Set([id]); renderMsgs() },
         del() { openDel([id]) }
@@ -238,7 +309,13 @@ function copyText(t) {
 }
 msgsEl.addEventListener('click', e => {
     e.stopPropagation();
-    const q = e.target.closest('.quote'); if (q) { goTo(+q.dataset.go); return }
+    /* [reply] کلیک روی نقل‌قول → اسکرول به پیام اصلی */
+    const q = e.target.closest('.quote');
+    if (q) {
+        const t = q.dataset.goSid ? msgs().find(x => x.sid === q.dataset.goSid) : find(+q.dataset.go);
+        t ? goTo(t.id) : toast('پیام اصلی در پیام‌های بارگذاری‌شده نیست');
+        return;
+    }
     const el = e.target.closest('.m'); if (!el) { closeCtx(); return }
     const id = +el.dataset.id, m = find(id);
     const r = e.target.closest('.react'); if (r) { toggleReact(m, r.dataset.e); return }
@@ -248,7 +325,15 @@ msgsEl.addEventListener('click', e => {
 msgsEl.addEventListener('contextmenu', e => { const el = e.target.closest('.m'); if (!el) return; e.preventDefault(); e.stopPropagation(); if (!selecting) openCtx(+el.dataset.id, e.clientX, e.clientY) });
 msgsEl.addEventListener('scroll', closeCtx);
 function goTo(id) { const el = msgsEl.querySelector(`[data-id="${id}"]`); if (!el) return; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1000) }
-$('#pinbar').onclick = e => goTo(+e.currentTarget.dataset.go);
+/* [pin] کلیک روی نوار سنجاق: پرش به پیام و سپس رفتن به سنجاق بعدی */
+$('#pinbar').onclick = () => {
+    const c = chats[cur]; if (!c || !c.pins || !c.pins.length) return;
+    const p = c.pins[c.pinIdx];
+    const t = msgs().find(x => x.sid === p.sid);
+    t ? goTo(t.id) : toast('پیام سنجاق‌شده در پیام‌های بارگذاری‌شده نیست');
+    c.pinIdx = (c.pinIdx - 1 + c.pins.length) % c.pins.length;
+    renderPinBar();
+};
 
 /* ---------- reply / edit bar ---------- */
 function showBar(t, s) { $('#cbT').textContent = t; $('#cbS').textContent = s; $('#ctxbar').classList.add('on') }
@@ -307,8 +392,9 @@ function send() {
         clearBar(); renderMsgs(false); renderList();
     } else if (c.sid) {
         // گفتگوی واقعی → ارسال از طریق SignalR؛ پاسخ سرور به‌صورت ReceiveMessage برمی‌گردد
+        const replySid = replyTo ? (find(replyTo) || {}).sid : null; // [reply] قبل از clearBar خوانده شود
         clearBar();
-        Chat.sendMessage(c.sid, v).catch(err => toast(err.message || 'ارسال نشد'));
+        Chat.sendMessage(c.sid, v, replySid || null).catch(err => toast(err.message || 'ارسال نشد'));
     } else {
         // گفتگوی محلی (دمو)
         msgs().push(M('out', v, nowT(), { reply: replyTo }));
@@ -611,6 +697,7 @@ $('#secBody').onclick = e => {
 renderSec();
 $('#sBack').onclick = () => app.classList.remove('show-settings');
 $('#logout').onclick = () => { if (confirm('از حساب خارج می‌شوید؟')) location.href = '/Account/Logout' };
+
 /* ================= وضعیت آنلاین و آخرین بازدید ================= */
 document.head.insertAdjacentHTML('beforeend', `<style>
 .item .av{position:relative}
@@ -631,31 +718,4 @@ function showStatus() {
         : c.lastSeen ? 'آخرین بازدید ' + new Date(c.lastSeen).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' })
             : 'آفلاین';
     s.style.color = c.online ? '#22c55e' : 'gray';
-}
-
-// اضافه کردن فیلدهای وضعیت به هر چت
-const baseMapConversation = mapConversation;
-mapConversation = d => Object.assign(baseMapConversation(d),
-    { peerId: d.otherUserId, online: d.isOnline, lastSeen: d.lastSeen });
-
-// نقطه‌ی سبز در لیست چت‌ها
-const baseMakeItem = makeItem;
-makeItem = (c, i) => {
-    const el = baseMakeItem(c, i);
-    el.classList.toggle('online', c.t === 'user' && !!c.online);
-    return el;
-};
-
-// به‌روزرسانی وضعیت وقتی چت باز می‌شود
-const baseOpenChat = openChat;
-openChat = i => { baseOpenChat(i); showStatus(); };
-
-// تغییر لحظه‌ای وضعیت از سرور
-if (window.Chat) {
-    Chat.onUserStatusChanged(({ userId, online, lastSeen }) => {
-        chats.filter(c => c.t === 'user' && c.peerId === userId)
-            .forEach(c => { c.online = online; c.lastSeen = lastSeen; });
-        renderList();
-        showStatus();
-    });
 }

@@ -17,5 +17,6 @@ namespace Application.Dto.ChatDto
         public int MemberCount { get; set; }
         public long OtherUserId { get; set; }
         public DateTime CreatedAt { get; set; }
+        public List<PinnedMessageDto> PinnedMessages { get; set; } = new();
     }
 }
