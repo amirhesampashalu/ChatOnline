@@ -1,4 +1,4 @@
-﻿using Application.Dto;
+﻿﻿using Application.Dto;
 using Application.Dto.ChatDto;
 using Application.Interfaces.Context;
 using Domain.Entities;
@@ -35,7 +35,25 @@ namespace Application.Chat.Queries.GetUserConversations
                     participantRole = c.Participants.Where(p => p.UserId == request.UserId).Select(p => p.Role).FirstOrDefault(),
                     MemberCount = c.Participants.Count(),
                     CreatedAt = c.CreatedAt,
-                    OtherUserId = c.Participants.Where(p => p.UserId != request.UserId).Select(p => p.UserId).FirstOrDefault()
+                    OtherUserId = c.Participants.Where(p => p.UserId != request.UserId).Select(p => p.UserId).FirstOrDefault(),
+                    LastMessageAt = c.Messages
+                    .Where(m => !m.IsDeletedForEveryone
+                     && !m.Deletions.Any(d => d.UserId == request.UserId))
+                    .OrderByDescending(m => m.CreatedAt)
+                    .Select(m => (DateTime?)m.CreatedAt)
+                    .FirstOrDefault(),
+                    LastMessageSenderId = c.Messages
+                    .Where(m => !m.IsDeletedForEveryone
+                     && !m.Deletions.Any(d => d.UserId == request.UserId))
+                    .OrderByDescending(m => m.CreatedAt)
+                    .Select(m => (long?)m.SenderId)
+                    .FirstOrDefault(),
+                    LastMessageContent = c.Messages
+                    .Where(m => !m.IsDeletedForEveryone
+                     && !m.Deletions.Any(d => d.UserId == request.UserId))
+                    .OrderByDescending(m => m.CreatedAt)
+                    .Select(m => m.Content)
+                    .FirstOrDefault()
                 })
                 .ToListAsync(cancellationToken);
 
@@ -57,19 +75,21 @@ namespace Application.Chat.Queries.GetUserConversations
             var convIds = conversations.Select(c => c.Id).ToList();
 
             var pinRows = await _context.MessagePins
-                .AsNoTracking()
-                .Where(p => convIds.Contains(p.ConversationId)
-                         && (p.IsShared || p.PinnedByUserId == request.UserId))
-                .OrderBy(p => p.PinnedAt)
-                .Select(p => new
+                        .AsNoTracking()
+               .Where(p => convIds.Contains(p.ConversationId)
+                 && (p.IsShared || p.PinnedByUserId == request.UserId)
+                 && !p.Message.IsDeletedForEveryone                                        
+                 && !p.Message.Deletions.Any(d => d.UserId == request.UserId))            
+                 .OrderBy(p => p.PinnedAt)
+               .Select(p => new
                 {
-                    p.ConversationId,
-                    p.MessageId,
-                    p.IsShared,
-                    p.PinnedAt,
-                    p.Message.Content
-                })
-                .ToListAsync(cancellationToken);
+                 p.ConversationId,
+                 p.MessageId,
+                 p.IsShared,
+                 p.PinnedAt,
+                 p.Message.Content
+                 })
+                 .ToListAsync(cancellationToken);
             //حالا که همه‌ی پین‌ها در حافظه هستند، آن‌ها را بر اساس ConversationId دسته‌بندی می‌کند. هر دسته یعنی پین‌های یک گفتگو.
             var pinsByConv = pinRows
                 .GroupBy(p => p.ConversationId)

@@ -19,7 +19,14 @@
         .build();
 
     // ---------- شنونده‌ها ----------
-    const listeners = { message: [], conversationCreated: [], status: [], userStatus: [], pinChanged: [] };
+    const listeners = {
+        message: [],
+        conversationCreated: [],
+        status: [],
+        userStatus: [],
+        pinChanged: [],
+        messageDeleted: []
+    };
     const emit = (type, payload) => listeners[type].forEach(fn => {
         try { fn(payload); } catch (e) { console.error("[Chat] listener error:", e); }
     });
@@ -31,6 +38,8 @@
         emit("userStatus", { userId, online, lastSeen }));
     // تغییر سنجاق (برای همه یا فقط برای خود کاربر)
     connection.on("PinChanged", result => emit("pinChanged", result));
+    // حذف پیام (برای همه یا فقط برای خود کاربر)
+    connection.on("MessageDeleted", data => emit("messageDeleted", data));
 
     // وضعیت اتصال
     connection.onreconnecting(err => emit("status", { state: "reconnecting", error: err }));
@@ -101,6 +110,13 @@
         return connection.invoke("PinMessage", conversationId, messageId, !!pin, !!forEveryone);
     }
 
+    // messageIds می‌تواند یک شناسه یا آرایه‌ای از شناسه‌ها باشد
+    async function deleteMessages(conversationId, messageIds, forEveryone) {
+        requireConn();
+        const ids = Array.isArray(messageIds) ? messageIds : [messageIds];
+        return connection.invoke("DeleteMessage", conversationId, ids, !!forEveryone);
+    }
+
     async function startDirectChat(otherUserId) {
         requireConn();
         return connection.invoke("StartDirectChat", otherUserId);
@@ -121,6 +137,7 @@
         getMessages,
         sendMessage,
         pinMessage,
+        deleteMessages,
         startDirectChat,
         joinConversation,
         searchUsers,
@@ -129,6 +146,7 @@
         onStatusChange(fn) { listeners.status.push(fn); },
         onUserStatusChanged(fn) { listeners.userStatus.push(fn); },
         onPinChanged(fn) { listeners.pinChanged.push(fn); },
+        onMessageDeleted(fn) { listeners.messageDeleted.push(fn); },
         get state() { return connection.state; }
     };
 

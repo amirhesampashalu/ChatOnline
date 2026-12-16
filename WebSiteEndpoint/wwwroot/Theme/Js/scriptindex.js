@@ -1,4 +1,4 @@
-﻿﻿window.addEventListener("error", e => { try { toast("خطا: " + e.message) } catch (_) { alert("خطا: " + e.message) } });
+﻿﻿﻿﻿﻿﻿window.addEventListener("error", e => { try { toast("خطا: " + e.message) } catch (_) { alert("خطا: " + e.message) } });
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const app = $('#app'), msgsEl = $('#msgs'), txt = $('#txt'), ctx = $('#ctx');
@@ -20,10 +20,16 @@ function mapConversation(d) {
     const t = TYPE_NAME[d.type] || 'user';
     const name = d.title || (t === 'user' ? 'گفتگوی خصوصی' : (t === 'channel' ? 'کانال بدون نام' : 'گروه بدون نام'));
     const pins = (d.pinnedMessages || []).map(p => ({ sid: p.id, text: p.content, shared: p.isShared })); // [pin]
+    /* آخرین پیام و زمان آن (از سرور) برای نمایش در لیست قبل از ورود به چت */
+    const lm = d.lastMessageContent || '';
+    const lt = d.lastMessageAt ? timeOf(d.lastMessageAt) : '';
     return {
-        sid: d.id, t, role: d.participantRole, count: d.memberCount, n: name, c: colorFor(d.id), a: [...name][0].toUpperCase(), b: 0, muted: false, msgs: [], loaded: false,
+        sid: d.id, t, role: d.participantRole, count: d.memberCount, n: name, c: colorFor(d.id), a: [...name][0].toUpperCase(), b: 0, muted: false, loaded: false,
         pins, pinIdx: Math.max(0, pins.length - 1),                                    // [pin]
-        peerId: d.otherUserId, online: d.isOnline, lastSeen: d.lastSeen                // وضعیت آنلاین
+        peerId: d.otherUserId, online: d.isOnline, lastSeen: d.lastSeen,               // وضعیت آنلاین
+        lastMsg: lm, lastTime: lt,                                                     // آخرین پیام لیست
+        lastMsgSenderId: d.lastMessageSenderId,                                        // فرستندهٔ آخرین پیام
+        msgs: lm ? [{ id: ++uid, who: (d.lastMessageSenderId === currentUserId) ? 'out' : 'in', text: lm, time: lt, reacts: [] }] : []  // نمایش فوری بدون ورود به چت
     };
 }
 /* نگاشت MessageDto سرور → شیء پیام رابط کاربری */
@@ -54,9 +60,9 @@ function renderList() {
     box.innerHTML = '';
     chats.forEach((c, i) => {
         const el = makeItem(c, i);
-        const l = real(c.msgs).pop() || { text: '', time: '' };
+        const l = real(c.msgs).pop() || { text: c.lastMsg || '', time: c.lastTime || '', who: (c.lastMsgSenderId === currentUserId) ? 'out' : 'in' };
         el.querySelector('.time').textContent = l.time || '';
-        el.querySelector('.sub').textContent = (l.who === 'out' ? 'شما: ' : '') + (l.text || '');
+        el.querySelector('.sub').textContent = (l.who === 'out' && l.text ? 'شما: ' : '') + (l.text || '');
         el.classList.toggle('active', i === cur);
         if (c.b) {
             const b = document.createElement('span');
@@ -190,6 +196,8 @@ if (window.Chat) {
         if (!c) return;
         c.msgs.push(mapMessage(msg));
         c.loaded = true;
+        c.lastMsg = msg.content; c.lastTime = timeOf(msg.createdAt);   // بهروزرسانی پیشنمایش لیست
+        c.lastMsgSenderId = msg.senderId;
         if (chats[cur] === c) renderMsgs(true); else c.b = (c.b || 0) + 1;
         renderList();
     });
@@ -221,11 +229,24 @@ if (window.Chat) {
         renderList();
         showStatus();
     });
-
+    Chat.onMessageDeleted(r => applyDeleted(r.conversationId, r.messageIds));
     loadConversations();
 } else {
     renderList();
     toast('ارتباط با سرور چت برقرار نشد');
+}
+
+/* ---------- حذف پیام از رابط کاربری (رویداد MessageDeleted سرور) ---------- */
+/* conversationId + messageIds (شناسههای سروری) پیامهای حذفشده را از همهٔ گفتگوها پاک میکند */
+function applyDeleted(conversationId, messageIds) {
+    const ids = new Set((messageIds || []).map(String));
+    const c = chats.find(x => x.sid === conversationId);
+    if (!c) return;
+    c.msgs = c.msgs.filter(m => !m.sid || !ids.has(m.sid));
+    /* اگر آخرین پیامِ لیست حذف شده، پیشنمایش لیست هم خالی میشود */
+    if (c.lastMsg && c.msgs.length === 0) { c.lastMsg = ''; c.lastTime = '' }
+    if (chats[cur] === c) renderMsgs();
+    renderList();
 }
 
 $('#items').addEventListener('click', e => {
@@ -356,11 +377,25 @@ function openDel(ids) {
 }
 $('#delNo').onclick = () => $('#delModal').classList.remove('open');
 $('#delYes').onclick = () => {
-    const forAll = $('#delAll').checked; // TODO: اگر forAll بود، در سرور هم برای طرف مقابل حذف شود (SignalR/API)
-    chats[cur].msgs = msgs().filter(m => !pending.includes(m.id));
-    if (pending.includes(editing) || pending.includes(replyTo)) clearBar();
+    const forAll = $('#delAll').checked;   // تیک «حذف برای همه»
+    const ids = pending;                   // شناسههای محلی پیامها (تکی یا چندتایی)
+    const c = chats[cur];
+    $('#delModal').classList.remove('open');
+
+    if (c.sid && window.Chat) {
+        // گفتگوی واقعی → حذف در سرور (SignalR)؛ UI با رویداد MessageDeleted بهروز میشود
+        const serverIds = ids.map(id => find(id)).filter(Boolean).map(m => m.sid).filter(Boolean);
+        if (serverIds.length) {
+            Chat.deleteMessages(c.sid, serverIds, forAll).catch(err => toast(err.message || 'حذف نشد'));
+        }
+    } else {
+        // گفتگوی محلی (دمو)
+        chats[cur].msgs = msgs().filter(m => !ids.includes(m.id));
+        if (ids.includes(editing) || ids.includes(replyTo)) clearBar();
+        pending = [];
+        renderMsgs(); renderList(); toast('حذف شد');
+    }
     selecting = false; sel.clear(); pending = [];
-    $('#delModal').classList.remove('open'); renderMsgs(); renderList(); toast('حذف شد');
 };
 
 /* ---------- forward ---------- */

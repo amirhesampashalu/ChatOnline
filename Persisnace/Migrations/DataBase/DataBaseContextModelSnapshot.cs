@@ -92,6 +92,9 @@ namespace Persisnace.Migrations.DataBase
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<bool>("IsDeletedForEveryone")
+                        .HasColumnType("bit");
+
                     b.Property<Guid?>("ReplyToMessageId")
                         .HasColumnType("uniqueidentifier");
 
@@ -105,6 +108,24 @@ namespace Persisnace.Migrations.DataBase
                     b.HasIndex("ReplyToMessageId");
 
                     b.ToTable("Messages");
+                });
+
+            modelBuilder.Entity("Domain.Entities.Chat.MessageDeletion", b =>
+                {
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("MessageId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("MessageDeletions");
                 });
 
             modelBuilder.Entity("Domain.Entities.Chat.MessagePin", b =>
@@ -165,6 +186,17 @@ namespace Persisnace.Migrations.DataBase
                     b.Navigation("ReplyToMessage");
                 });
 
+            modelBuilder.Entity("Domain.Entities.Chat.MessageDeletion", b =>
+                {
+                    b.HasOne("Domain.Entities.Chat.Message", "Message")
+                        .WithMany("Deletions")
+                        .HasForeignKey("MessageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Message");
+                });
+
             modelBuilder.Entity("Domain.Entities.Chat.MessagePin", b =>
                 {
                     b.HasOne("Domain.Entities.Chat.Message", "Message")
@@ -181,6 +213,11 @@ namespace Persisnace.Migrations.DataBase
                     b.Navigation("Messages");
 
                     b.Navigation("Participants");
+                });
+
+            modelBuilder.Entity("Domain.Entities.Chat.Message", b =>
+                {
+                    b.Navigation("Deletions");
                 });
 #pragma warning restore 612, 618
         }

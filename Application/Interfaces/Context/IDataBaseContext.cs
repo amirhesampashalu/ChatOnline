@@ -16,6 +16,7 @@ namespace Application.Interfaces.Context
         DbSet<Message> Messages { get; set; }
         DbSet<Conversation> Conversations { get; set; }
         DbSet<MessagePin> MessagePins { get; set; }
+        DbSet<MessageDeletion> MessageDeletions { get; }
 
         int SaveChanges();
         int SaveChanges(bool acceptAllChangesOnSuccess);

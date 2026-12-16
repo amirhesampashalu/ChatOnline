@@ -1,4 +1,4 @@
-﻿using Domain.Entities.Chat;
+﻿﻿using Domain.Entities.Chat;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -18,5 +18,8 @@ namespace Application.Dto.ChatDto
         public long OtherUserId { get; set; }
         public DateTime CreatedAt { get; set; }
         public List<PinnedMessageDto> PinnedMessages { get; set; } = new();
+        public string? LastMessageContent { get; set; }
+        public DateTime? LastMessageAt { get; set; }
+        public long? LastMessageSenderId { get; set; }
     }
 }

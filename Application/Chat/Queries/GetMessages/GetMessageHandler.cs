@@ -1,4 +1,4 @@
-﻿﻿using Application.Dto.ChatDto;
+﻿﻿﻿﻿﻿﻿using Application.Dto.ChatDto;
 using Application.Interfaces.Context;
 using Domain.Entities;
 using MediatR;
@@ -30,18 +30,23 @@ namespace Application.Chat.Queries.GetMessages
 
             var pageSize = request.PageSize <= 0 ? 30 : Math.Min(request.PageSize, 100);
 
+
             var query = _context.Messages
-                .AsNoTracking()
-                .Where(m => m.ConversationId == request.ConversationId);
+           .Where(m => m.ConversationId == request.ConversationId
+           && !m.IsDeletedForEveryone
+           && !m.Deletions.Any(d => d.UserId == request.UserId));
+
+
+
 
             if (request.Before.HasValue)
                 query = query.Where(m => m.CreatedAt < request.Before.Value);
 
             var messages = await query
+                .AsNoTracking()
                 .OrderByDescending(m => m.CreatedAt)
-                .Take(pageSize)
-                .ToListAsync(cancellationToken);
-
+                 .Take(pageSize)
+                  .ToListAsync(cancellationToken);
             // پیام‌های مرجعِ ریپلای (برای نمایش نقل‌قول در تاریخچه)
             var replyIds = messages
                 .Where(m => m.ReplyToMessageId.HasValue)
@@ -52,10 +57,18 @@ namespace Application.Chat.Queries.GetMessages
             var originals = replyIds.Count == 0
                 ? new List<MessageDto>()
                 : await _context.Messages
-                    .AsNoTracking()
-                    .Where(m => replyIds.Contains(m.Id))
-                    .Select(m => new MessageDto { Id = m.Id, Content = m.Content, SenderId = m.SenderId })
-                    .ToListAsync(cancellationToken);
+                  .AsNoTracking()
+                  .Where(m => replyIds.Contains(m.Id))
+                       .Select(m => new MessageDto
+                       {
+                       Id = m.Id,
+                        SenderId = m.SenderId,
+                        Content = (m.IsDeletedForEveryone
+                         || m.Deletions.Any(d => d.UserId == request.UserId))
+                          ? "این پیام حذف شده است"
+                        : m.Content
+                       })
+                         .ToListAsync(cancellationToken);
 
             var replyMap = originals.ToDictionary(o => o.Id);
 

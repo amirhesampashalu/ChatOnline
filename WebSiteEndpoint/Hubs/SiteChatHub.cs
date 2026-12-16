@@ -1,4 +1,5 @@
 ﻿using Application.Chat;
+using Application.Chat.Commands.DeleteMessages;
 using Application.Chat.Commands.GetOrCreateDirectConversation;
 using Application.Chat.Commands.PinMessages;
 using Application.Chat.Commands.SendMessage;
@@ -95,6 +96,31 @@ namespace WebSiteEndpoint.Hubs
             await Clients.User(otherUserId.ToString())
                 .SendAsync("ConversationCreated", conversationId);
             return conversationId;
+        }
+        public async Task<DeleteMessagesResult> DeleteMessage(Guid conversationId, List<Guid> messageId, bool forEveryone)   
+        {
+        var result = await _mediator.Send(new DeleteMessagesCommand
+         {
+            ConversationId = conversationId,
+            MessageIds = messageId,
+            DeleteForEveryone = forEveryone,
+            UserId = UserId
+         });
+
+            if (result.DeletedIds.Count > 0)
+            {
+                var target = forEveryone
+                    ? Clients.Group(conversationId.ToString())
+                    : Clients.User(UserId.ToString());
+
+                await target.SendAsync("MessageDeleted", new
+                {
+                    conversationId,
+                    messageIds = result.DeletedIds
+                });
+            }
+
+            return result;
         }
 
         public async Task JoinConversation(Guid conversationId)

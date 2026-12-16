@@ -1,6 +1,8 @@
 ﻿using Application.Interfaces.Context;
 using Domain.Entities.Chat;
 using Microsoft.EntityFrameworkCore;
+using Persisnace.Configurations;
+using System.Reflection.Emit;
 
 namespace Persisnace.Context
 {
@@ -13,6 +15,7 @@ namespace Persisnace.Context
         public DbSet<Message> Messages { get; set; }
         public DbSet<Conversation> Conversations { get; set; }
         public DbSet<MessagePin> MessagePins { get; set; }
+        public DbSet<MessageDeletion> MessageDeletions { get; set; }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -28,6 +31,7 @@ namespace Persisnace.Context
                 e.HasIndex(p => new { p.MessageId, p.PinnedByUserId, p.IsShared }).IsUnique();
                 e.HasIndex(p => p.ConversationId);
             });
+            builder.ApplyConfiguration(new MessageDeletionConfiguration());
 
             base.OnModelCreating(builder);
         }
