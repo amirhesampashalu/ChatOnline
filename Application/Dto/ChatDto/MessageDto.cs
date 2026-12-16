@@ -14,5 +14,7 @@ namespace Application.Dto.ChatDto
         public string SenderName { get; set; } = string.Empty;
         public string Content { get; set; } = string.Empty;
         public DateTime CreatedAt { get; set; }
+        public Guid? ReplyToMessageId { get; set; }
+        public MessageDto? ReplyTo { get; set; }
     }
 }

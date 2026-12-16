@@ -92,6 +92,9 @@ namespace Persisnace.Migrations.DataBase
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<Guid?>("ReplyToMessageId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<long>("SenderId")
                         .HasColumnType("bigint");
 
@@ -99,7 +102,40 @@ namespace Persisnace.Migrations.DataBase
 
                     b.HasIndex("ConversationId");
 
+                    b.HasIndex("ReplyToMessageId");
+
                     b.ToTable("Messages");
+                });
+
+            modelBuilder.Entity("Domain.Entities.Chat.MessagePin", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsShared")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("PinnedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long>("PinnedByUserId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConversationId");
+
+                    b.HasIndex("MessageId", "PinnedByUserId", "IsShared")
+                        .IsUnique();
+
+                    b.ToTable("MessagePins");
                 });
 
             modelBuilder.Entity("Domain.Entities.Chat.ConversationParticipant", b =>
@@ -120,6 +156,24 @@ namespace Persisnace.Migrations.DataBase
                         .HasForeignKey("ConversationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Domain.Entities.Chat.Message", "ReplyToMessage")
+                        .WithMany()
+                        .HasForeignKey("ReplyToMessageId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("ReplyToMessage");
+                });
+
+            modelBuilder.Entity("Domain.Entities.Chat.MessagePin", b =>
+                {
+                    b.HasOne("Domain.Entities.Chat.Message", "Message")
+                        .WithMany()
+                        .HasForeignKey("MessageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Message");
                 });
 
             modelBuilder.Entity("Domain.Entities.Chat.Conversation", b =>
