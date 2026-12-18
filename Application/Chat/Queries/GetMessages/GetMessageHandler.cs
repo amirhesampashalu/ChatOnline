@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿using Application.Dto.ChatDto;
+﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿using Application.Dto.ChatDto;
 using Application.Interfaces.Context;
 using Domain.Entities;
 using MediatR;
@@ -109,6 +109,7 @@ namespace Application.Chat.Queries.GetMessages
                         Content = m.Content,
                         CreatedAt = m.CreatedAt,
                         ReplyToMessageId = m.ReplyToMessageId,
+                        EditedAt = m.EditedAt,
                         ReplyTo = reply
                     };
                 })

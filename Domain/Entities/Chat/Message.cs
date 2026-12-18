@@ -15,6 +15,7 @@ namespace Domain.Entities.Chat
         public DateTime CreatedAt { get; set; }
         public Guid? ReplyToMessageId { get; set; }
         public Message? ReplyToMessage { get; set; }
+        public DateTime? EditedAt { get; set; }
 
         public bool IsDeletedForEveryone { get; set; }
         public ICollection<MessageDeletion> Deletions { get; set; } = new List<MessageDeletion>();

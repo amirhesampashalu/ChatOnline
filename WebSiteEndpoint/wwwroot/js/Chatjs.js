@@ -25,7 +25,8 @@
         status: [],
         userStatus: [],
         pinChanged: [],
-        messageDeleted: []
+        messageDeleted: [],
+        messageEdited: []
     };
     const emit = (type, payload) => listeners[type].forEach(fn => {
         try { fn(payload); } catch (e) { console.error("[Chat] listener error:", e); }
@@ -45,6 +46,7 @@
     connection.onreconnecting(err => emit("status", { state: "reconnecting", error: err }));
     connection.onreconnected(() => emit("status", { state: "connected" }));
     connection.onclose(err => { emit("status", { state: "disconnected", error: err }); scheduleReconnect(); });
+    connection.on("MessageEdited", data => emit("messageEdited", data));
 
     // ---------- شروع اتصال ----------
     let reconnectTimer = null;
@@ -116,6 +118,10 @@
         const ids = Array.isArray(messageIds) ? messageIds : [messageIds];
         return connection.invoke("DeleteMessage", conversationId, ids, !!forEveryone);
     }
+    async function editMessage(messageId, content) {
+        requireConn();
+        return connection.invoke("EditMessage", messageId, content);
+    }
 
     async function startDirectChat(otherUserId) {
         requireConn();
@@ -141,12 +147,14 @@
         startDirectChat,
         joinConversation,
         searchUsers,
+        editMessage,
         onReceiveMessage(fn) { listeners.message.push(fn); },
         onConversationCreated(fn) { listeners.conversationCreated.push(fn); },
         onStatusChange(fn) { listeners.status.push(fn); },
         onUserStatusChanged(fn) { listeners.userStatus.push(fn); },
         onPinChanged(fn) { listeners.pinChanged.push(fn); },
         onMessageDeleted(fn) { listeners.messageDeleted.push(fn); },
+        onMessageEdited(fn) { listeners.messageEdited.push(fn); },
         get state() { return connection.state; }
     };
 

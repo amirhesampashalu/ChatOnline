@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿window.addEventListener("error", e => { try { toast("خطا: " + e.message) } catch (_) { alert("خطا: " + e.message) } });
+﻿﻿﻿﻿﻿﻿﻿﻿window.addEventListener("error", e => { try { toast("خطا: " + e.message) } catch (_) { alert("خطا: " + e.message) } });
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const app = $('#app'), msgsEl = $('#msgs'), txt = $('#txt'), ctx = $('#ctx');
@@ -43,7 +43,8 @@ function mapMessage(d) {
             text: d.replyTo.content,
             senderId: d.replyTo.senderId,
             senderName: d.replyTo.senderName
-        } : null
+        } : null,
+        edited: !!d.editedAt
     };
 }
 const msgs = () => chats[cur] ? chats[cur].msgs : [];
@@ -219,6 +220,28 @@ if (window.Chat) {
                 c.pinIdx = Math.max(0, Math.min(c.pinIdx || 0, c.pins.length - 1));
             }
             if (chats[cur] === c) renderMsgs();
+        });
+    }
+
+    // ویرایش پیام (برای هر دو طرف)
+    if (Chat.onMessageEdited) {
+        Chat.onMessageEdited(d => {
+            const c = chats.find(x => x.sid === d.conversationId);
+            if (!c) return;
+
+            const m = c.msgs.find(x => x.sid === d.id);
+            if (m) { m.text = d.content; m.edited = !!d.editedAt; }
+
+            // آپدیت پیش‌نمایش لیست، اگه آخرین پیام بود
+            const last = real(c.msgs).pop();
+            if (last && last.sid === d.id) c.lastMsg = d.content;
+
+            // آپدیت نقل‌قول‌ها و سنجاق‌ها
+            c.msgs.forEach(x => { if (x.replyTo && x.replyTo.sid === d.id) x.replyTo.text = d.content; });
+            (c.pins || []).forEach(p => { if (p.sid === d.id) p.text = d.content; });
+
+            if (chats[cur] === c) renderMsgs();
+            renderList();
         });
     }
 
@@ -423,17 +446,33 @@ function send() {
     const v = txt.value.trim(); if (!v) return;
     const c = chats[cur]; if (!c) return;
     if (editing) {
-        const m = find(editing); if (m && m.text !== v) { m.text = v; m.edited = true }
-        clearBar(); renderMsgs(false); renderList();
-    } else if (c.sid) {
-        // گفتگوی واقعی → ارسال از طریق SignalR؛ پاسخ سرور به‌صورت ReceiveMessage برمی‌گردد
-        const replySid = replyTo ? (find(replyTo) || {}).sid : null; // [reply] قبل از clearBar خوانده شود
+        const m = find(editing);
+        const sid = m && m.sid;
+        const changed = m && m.text !== v;
         clearBar();
-        Chat.sendMessage(c.sid, v, replySid || null).catch(err => toast(err.message || 'ارسال نشد'));
+        if (changed) {
+            if (c.sid && sid) {
+                // گفتگوی واقعی → سرور؛ UI با رویداد MessageEdited آپدیت می‌شه
+                Chat.editMessage(sid, v).catch(err => toast(err.message || 'ویرایش نشد'));
+            } else {
+                // گفتگوی محلی (دمو)
+                m.text = v; m.edited = true; renderMsgs(false); renderList();
+            }
+        }
+        return;
+    }
+    /* ارسال پیام جدید (با ریپلای در صورت باز بودن نوار پاسخ) */
+    const m0 = find(replyTo);                                       // پیام مرجعِ ریپلای (از منوی پیام)
+    const replyId = m0 && m0.sid ? m0.sid : (ChatReply ? ChatReply.id : null);  // شناسهٔ سروری (قبل از clearBar خوانده میشود)
+    const replyLocal = replyTo || (ChatReply ? ChatReply.localId : null);       // شناسهٔ محلی (دمو)
+    clearBar();
+    if (c.sid && window.Chat) {
+        // گفتگوی واقعی → سرور (SignalR)
+        Chat.sendMessage(c.sid, v, replyId).catch(err => toast(err.message || 'ارسال نشد'));
     } else {
         // گفتگوی محلی (دمو)
-        msgs().push(M('out', v, nowT(), { reply: replyTo }));
-        clearBar(); renderMsgs(true); renderList();
+        c.msgs.push(M('out', v, nowT(), { reply: replyLocal }));
+        renderMsgs(true); renderList();
     }
 }
 $('#send').onclick = send;

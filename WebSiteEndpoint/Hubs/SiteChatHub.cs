@@ -1,5 +1,6 @@
 ﻿using Application.Chat;
 using Application.Chat.Commands.DeleteMessages;
+using Application.Chat.Commands.EditMessages;
 using Application.Chat.Commands.GetOrCreateDirectConversation;
 using Application.Chat.Commands.PinMessages;
 using Application.Chat.Commands.SendMessage;
@@ -122,6 +123,23 @@ namespace WebSiteEndpoint.Hubs
 
             return result;
         }
+
+        public async Task EditMessage(Guid messageId, string newContent)
+        {
+            var userId = Context.UserIdentifier ?? throw new HubException("ابتدا وارد شوید.");
+
+            var result=await _mediator.Send(new EditMessageCommand
+            {
+                MessageId = messageId,
+                Content = newContent,
+                UserId = UserId.ToString()
+            });
+            if (result == null)
+                throw new HubException("ویرایش پیام با شکست مواجه شد.");
+            await Clients.Group(result.ConversationId.ToString()).SendAsync("MessageEdited", result);
+        }
+        
+
 
         public async Task JoinConversation(Guid conversationId)
         {

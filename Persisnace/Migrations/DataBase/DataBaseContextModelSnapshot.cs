@@ -92,6 +92,9 @@ namespace Persisnace.Migrations.DataBase
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("EditedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<bool>("IsDeletedForEveryone")
                         .HasColumnType("bit");
 
