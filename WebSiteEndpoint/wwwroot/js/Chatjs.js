@@ -34,6 +34,8 @@
 
     // رویدادهای سرور
     connection.on("ReceiveMessage", msg => emit("message", msg));
+    // بازارسال چندتایی: فهرستی از پیامها یکجا میرسد
+    connection.on("ReceiveMessages", list => (list || []).forEach(msg => emit("message", msg)));
     connection.on("ConversationCreated", id => emit("conversationCreated", id));
     connection.on("UserStatusChanged", (userId, online, lastSeen) =>
         emit("userStatus", { userId, online, lastSeen }));
@@ -123,6 +125,15 @@
         return connection.invoke("EditMessage", messageId, content);
     }
 
+    // بازارسال: fromConversationId → toConversationId؛ hideSenderName مثل تلگرام نام فرستندهٔ اصلی را پنهان میکند
+    async function forwardMessages(sourceMessageIds, targetConversationIds, targetUserIds, hideSenderName) {
+        requireConn();
+        const src = Array.isArray(sourceMessageIds) ? sourceMessageIds : (sourceMessageIds ? [sourceMessageIds] : []);
+        const convs = Array.isArray(targetConversationIds) ? targetConversationIds : (targetConversationIds ? [targetConversationIds] : []);
+        const users = Array.isArray(targetUserIds) ? targetUserIds : (targetUserIds ? [targetUserIds] : []);
+        return connection.invoke("ForwardMessage", src, convs, users, !!hideSenderName);
+    }
+
     async function startDirectChat(otherUserId) {
         requireConn();
         return connection.invoke("StartDirectChat", otherUserId);
@@ -148,6 +159,7 @@
         joinConversation,
         searchUsers,
         editMessage,
+        forwardMessages,
         onReceiveMessage(fn) { listeners.message.push(fn); },
         onConversationCreated(fn) { listeners.conversationCreated.push(fn); },
         onStatusChange(fn) { listeners.status.push(fn); },

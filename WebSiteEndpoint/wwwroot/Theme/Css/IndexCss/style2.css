@@ -1273,6 +1273,61 @@ svg {
     font-size: 13px
 }
 
+/* [fwd] نام فرستندهٔ اصلی در بازارسال/نقلقول: کلیک → چت با او */
+.m .fwdname {
+    cursor: pointer
+}
+
+/* نام نویسندهٔ پیام در گروه/کانال */
+.m .sendername {
+    display: block;
+    width: fit-content;
+    border: 0;
+    background: none;
+    padding: 0 0 2px;
+    margin-bottom: 2px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--blue);
+    cursor: pointer
+}
+
+    .m .sendername:not(.fwdname) {
+        cursor: default
+    }
+
+    .m .sendername.fwdname:hover {
+        opacity: .8
+    }
+
+.m .fwd b.fwdname {
+    cursor: pointer;
+    text-decoration: underline dotted;
+    text-underline-offset: 3px
+}
+
+    .m .fwd b.fwdname:hover {
+        opacity: .8
+    }
+
+/* چکباکس پنهانکردن نام فرستنده در مودال بازارسال */
+.fwdlist .fwdhide {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    cursor: pointer;
+    color: var(--blue);
+    font-size: 14px
+}
+
+    .fwdlist .fwdhide input {
+        width: 18px;
+        height: 18px;
+        accent-color: var(--blue)
+    }
+
 .reacts {
     display: flex;
     gap: 4px;

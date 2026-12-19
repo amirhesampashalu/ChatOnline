@@ -18,5 +18,9 @@ namespace Application.Dto.ChatDto
 
         public DateTime? EditedAt { get; set; }
         public MessageDto? ReplyTo { get; set; }
+
+        // بازارسال
+        public long? ForwardedFromUserId { get; set; }
+        public string? ForwardedFromName { get; set; }
     }
 }

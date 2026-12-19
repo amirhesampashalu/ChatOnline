@@ -1,6 +1,7 @@
 ﻿using Application.Chat;
 using Application.Chat.Commands.DeleteMessages;
 using Application.Chat.Commands.EditMessages;
+using Application.Chat.Commands.ForwardMessages;
 using Application.Chat.Commands.GetOrCreateDirectConversation;
 using Application.Chat.Commands.PinMessages;
 using Application.Chat.Commands.SendMessage;
@@ -137,6 +138,24 @@ namespace WebSiteEndpoint.Hubs
             if (result == null)
                 throw new HubException("ویرایش پیام با شکست مواجه شد.");
             await Clients.Group(result.ConversationId.ToString()).SendAsync("MessageEdited", result);
+        }
+
+        // بازارسال پیام(ها) به گفتگوی دیگر؛ hideSenderName = پنهانکردن نام فرستندهٔ اصلی (مثل تلگرام)
+        public async Task ForwardMessage(Guid[] sourceMessageIds, Guid[] targetConversationIds, long[] targetUserIds, bool hideSenderName)
+        {
+            var results = await Execute(() => _mediator.Send(new ForwardMessageCommand
+            {
+                UserId = UserId,
+                SourceMessageIds = sourceMessageIds ?? Array.Empty<Guid>(),
+                TargetConversationIds = targetConversationIds ?? Array.Empty<Guid>(),
+                TargetUserIds = targetUserIds ?? Array.Empty<long>(),
+                HideSenderName = hideSenderName
+            }));
+
+            // پیام‌های ساخته‌شده را بر اساس گفتگوی مقصد دسته و به همان گروه بفرست
+            foreach (var group in results.GroupBy(r => r.ConversationId))
+                await Clients.Group(group.Key.ToString())
+                    .SendAsync("ReceiveMessages", group.ToList());
         }
         
 

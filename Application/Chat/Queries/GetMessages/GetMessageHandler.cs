@@ -110,6 +110,8 @@ namespace Application.Chat.Queries.GetMessages
                         CreatedAt = m.CreatedAt,
                         ReplyToMessageId = m.ReplyToMessageId,
                         EditedAt = m.EditedAt,
+                        ForwardedFromUserId = m.ForwardedFromUserId,
+                        ForwardedFromName = m.ForwardedFromName,
                         ReplyTo = reply
                     };
                 })

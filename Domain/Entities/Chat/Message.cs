@@ -17,6 +17,11 @@ namespace Domain.Entities.Chat
         public Message? ReplyToMessage { get; set; }
         public DateTime? EditedAt { get; set; }
 
+        // بازارسال: فرستندهٔ اصلی و نام او (null یعنی نام پنهان شده یا فوروارد نیست)
+        public long? ForwardedFromUserId { get; set; }
+        public string? ForwardedFromName { get; set; }
+
+
         public bool IsDeletedForEveryone { get; set; }
         public ICollection<MessageDeletion> Deletions { get; set; } = new List<MessageDeletion>();
     }

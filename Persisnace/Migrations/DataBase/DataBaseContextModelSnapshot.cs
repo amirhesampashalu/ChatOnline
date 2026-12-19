@@ -48,7 +48,7 @@ namespace Persisnace.Migrations.DataBase
 
                     b.HasKey("Id");
 
-                    b.ToTable("Conversations");
+                    b.ToTable("Conversations", (string)null);
                 });
 
             modelBuilder.Entity("Domain.Entities.Chat.ConversationParticipant", b =>
@@ -73,7 +73,7 @@ namespace Persisnace.Migrations.DataBase
 
                     b.HasIndex("ConversationId");
 
-                    b.ToTable("conversationParticipants");
+                    b.ToTable("conversationParticipants", (string)null);
                 });
 
             modelBuilder.Entity("Domain.Entities.Chat.Message", b =>
@@ -95,6 +95,12 @@ namespace Persisnace.Migrations.DataBase
                     b.Property<DateTime?>("EditedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("ForwardedFromName")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<long?>("ForwardedFromUserId")
+                        .HasColumnType("bigint");
+
                     b.Property<bool>("IsDeletedForEveryone")
                         .HasColumnType("bit");
 
@@ -110,7 +116,7 @@ namespace Persisnace.Migrations.DataBase
 
                     b.HasIndex("ReplyToMessageId");
 
-                    b.ToTable("Messages");
+                    b.ToTable("Messages", (string)null);
                 });
 
             modelBuilder.Entity("Domain.Entities.Chat.MessageDeletion", b =>
@@ -128,7 +134,7 @@ namespace Persisnace.Migrations.DataBase
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("MessageDeletions");
+                    b.ToTable("MessageDeletions", (string)null);
                 });
 
             modelBuilder.Entity("Domain.Entities.Chat.MessagePin", b =>
@@ -159,7 +165,7 @@ namespace Persisnace.Migrations.DataBase
                     b.HasIndex("MessageId", "PinnedByUserId", "IsShared")
                         .IsUnique();
 
-                    b.ToTable("MessagePins");
+                    b.ToTable("MessagePins", (string)null);
                 });
 
             modelBuilder.Entity("Domain.Entities.Chat.ConversationParticipant", b =>

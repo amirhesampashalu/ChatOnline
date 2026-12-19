@@ -36,7 +36,7 @@ function mapConversation(d) {
 function mapMessage(d) {
     return {
         id: ++uid, sid: d.id, who: d.senderId === currentUserId ? 'out' : 'in',
-        senderName: d.senderName,                                                      // [reply]
+        senderId: d.senderId, senderName: d.senderName,                                // [reply]
         text: d.content, time: timeOf(d.createdAt), reacts: [],
         replyTo: d.replyTo ? {                                                         // [reply]
             sid: d.replyTo.id,
@@ -44,7 +44,9 @@ function mapMessage(d) {
             senderId: d.replyTo.senderId,
             senderName: d.replyTo.senderName
         } : null,
-        edited: !!d.editedAt
+        edited: !!d.editedAt,
+        // بازارسال: فرستندهٔ اصلی (null یعنی نام پنهان شده)
+        fwdFrom: d.forwardedFromName ? { id: d.forwardedFromUserId, name: d.forwardedFromName } : (d.forwardedFromUserId ? { id: d.forwardedFromUserId, name: '' } : null)
     };
 }
 const msgs = () => chats[cur] ? chats[cur].msgs : [];
@@ -101,13 +103,25 @@ function renderMsgs(bottom) {
         let quote = '';
         if (m.replyTo) {
             const who = m.replyTo.senderId === currentUserId ? 'شما' : (m.replyTo.senderName || chats[cur].n);
-            quote = `<div class="quote" data-go-sid="${esc(m.replyTo.sid)}"><b>${esc(who)}</b>${esc(m.replyTo.text)}</div>`;
+            const whoEl = (who === 'شما' || !m.replyTo.senderId)
+                ? `<b>${esc(who)}</b>`
+                : `<b class="fwdname" data-uid="${m.replyTo.senderId}">${esc(who)}</b>`;   // کلیک روی نام → چت با او
+            quote = `<div class="quote" data-go-sid="${esc(m.replyTo.sid)}">${whoEl}${esc(m.replyTo.text)}</div>`;
         } else if (r) {
             quote = `<div class="quote" data-go="${r.id}"><b>${r.who === 'out' ? 'شما' : esc(chats[cur].n)}</b>${esc(r.text)}</div>`;
         }
         const isPinned = !!m.sid && pins.some(p => p.sid === m.sid); // [pin]
+        /* نام نویسندهٔ پیام در گروه/کانال (کلیک → چت با او) */
+        const nameEl = (m.who === 'in' && chats[cur].t !== 'user' && m.senderName)
+            ? `<button class="sendername${m.senderId && m.senderId !== currentUserId ? ' fwdname' : ''}"${m.senderId ? ` data-uid="${m.senderId}"` : ''}>${esc(m.senderName)}</button>`
+            : '';
+        /* برچسب بازارسال: نام فرستندهٔ اصلی (کلیکپذیر) یا «پنهان» */
+        const fwd = (m.fwd || m.fwdFrom)
+            ? `<div class="fwd">باز ارسال از <b${m.fwdFrom && m.fwdFrom.id ? ` class="fwdname" data-uid="${m.fwdFrom.id}"` : ''}>${esc(m.fwdFrom ? (m.fwdFrom.name || 'نام پنهان') : m.fwd)}</b></div>`
+            : '';
         return `<div class="m ${m.who}${sel.has(m.id) ? ' selected' : ''}" data-id="${m.id}">` +
-            (m.fwd ? `<div class="fwd">فوروارد از <b>${esc(m.fwd)}</b></div>` : '') +
+            nameEl +
+            fwd +
             quote +
             `<span class="txt">${esc(m.text)}</span>` +
             (m.reacts.length ? `<div class="reacts">${m.reacts.map(e => `<span class="react" data-e="${e}">${e} 1</span>`).join('')}</div>` : '') +
@@ -187,6 +201,14 @@ async function startChatWith(userId) {
         $('#q').value = ''; searchMode = false;
         await loadConversations(id);
     } catch (e) { toast(e.message || 'ایجاد گفتگو ناموفق بود'); }
+}
+
+/* [fwd] رفتن به چت با کاربر: اگر گفتگو وجود دارد باز میشود، وگرنه ساخته میشود و اولین پیام قابل ارسال است */
+async function openChatWithUser(userId) {
+    if (!userId || userId === currentUserId) return;
+    const existing = chats.findIndex(c => c.t === 'user' && c.peerId === userId);
+    if (existing >= 0) { openChat(existing); return; }
+    await startChatWith(userId);   // گفتگو نبود → ساخته میشود و باز میشود
 }
 
 /* ---------- اتصال رویدادهای SignalR به رابط کاربری ---------- */
@@ -353,7 +375,10 @@ function copyText(t) {
 }
 msgsEl.addEventListener('click', e => {
     e.stopPropagation();
-    /* [reply] کلیک روی نقل‌قول → اسکرول به پیام اصلی */
+    /* [fwd] کلیک روی نام فرستندهٔ اصلیِ پیام بازارسالشده → چت با او (اگر گفتگو نبود ساخته میشود) */
+    const fn = e.target.closest('.fwdname');
+    if (fn && fn.dataset.uid) { openChatWithUser(+fn.dataset.uid); return; }
+    /* [reply] کلیک روی نقلقول → اسکرول به پیام اصلی */
     const q = e.target.closest('.quote');
     if (q) {
         const t = q.dataset.goSid ? msgs().find(x => x.sid === q.dataset.goSid) : find(+q.dataset.go);
@@ -422,21 +447,43 @@ $('#delYes').onclick = () => {
 };
 
 /* ---------- forward ---------- */
-let shareMode = false;
+let shareMode = false, fwdHide = false;
 function openFwd(ids) {
-    pending = ids; shareMode = false; $('#fwdT').textContent = 'باز ارسال به…';
-    $('#fwdList').innerHTML = chats.map((c, i) => `<div class="item" data-i="${i}"><div class="av" style="background:${c.c};width:44px;height:44px">${c.a}</div><div class="meta"><span class="name">${esc(c.n)}</span></div></div>`).join('');
+    pending = ids; shareMode = false; fwdHide = false;
+    $('#fwdT').textContent = 'باز ارسال به...';
+    $('#fwdList').innerHTML = chats.map((c, i) => `<div class="item" data-i="${i}"><div class="av" style="background:${c.c};width:44px;height:44px">${esc(c.a)}</div><div class="meta"><span class="name">${esc(c.n)}</span></div></div>`).join('') +
+        `<label class="chk fwdhide"><input type="checkbox" id="fwdHideName"><span>پنهان کردن نام فرستندهٔ اصلی</span></label>`;
     $('#fwdModal').classList.add('open');
 }
 $('#fwdNo').onclick = () => $('#fwdModal').classList.remove('open');
-$('#fwdList').onclick = e => {
-    const it = e.target.closest('.item'); if (!it) return;
+$('#fwdList').addEventListener('change', e => { if (e.target.id === 'fwdHideName') fwdHide = e.target.checked });
+$('#fwdList').onclick = async e => {
+    const it = e.target.closest('.item'); if (!it || e.target.id === 'fwdHideName') return;
     const to = +it.dataset.i, from = chats[cur];
+    const cTo = chats[to];
     const wasShare = shareMode; shareMode = false;
-    if (wasShare) chats[to].msgs.push(M('out', '👤 مخاطب: ' + from.n, nowT()));
-    else pending.map(find).filter(Boolean).forEach(m => chats[to].msgs.push(M('out', m.text, nowT(), { fwd: m.fwd || from.n })));
-    $('#fwdModal').classList.remove('open'); selecting = false; sel.clear(); pending = [];
-    openChat(to); toast(wasShare ? 'مخاطب ارسال شد' : 'پیام باز ارسال شد');
+    $('#fwdModal').classList.remove('open');
+
+    if (wasShare) {
+        selecting = false; sel.clear(); pending = [];
+        openChat(to); toast('مخاطب ارسال شد');
+        return;
+    }
+
+    const ids = pending; pending = []; selecting = false; sel.clear();
+    const isReal = cTo.sid && from.sid && window.Chat && ids.length && ids.every(id => { const m = find(id); return m && m.sid });
+    if (isReal) {
+        // بازارسال واقعی در سرور (SignalR)؛ پیام با رویداد ReceiveMessage در گفتگوی مقصد ظاهر میشود
+        const serverIds = ids.map(id => find(id).sid);
+        try {
+            await Chat.forwardMessages(serverIds, [cTo.sid], [], fwdHide);
+            openChat(to); toast('پیام باز ارسال شد');
+        } catch (err) { toast(err.message || 'باز ارسال نشد'); }
+    } else {
+        // گفتگوی محلی (دمو)
+        ids.map(find).filter(Boolean).forEach(m => cTo.msgs.push(M('out', m.text, nowT(), { fwd: m.fwdFrom ? m.fwdFrom.name : (m.fwd || from.n) })));
+        openChat(to); toast('پیام باز ارسال شد');
+    }
 };
 document.querySelectorAll('.modal-back').forEach(b => b.addEventListener('click', e => { if (e.target === b) b.classList.remove('open') }));
 
